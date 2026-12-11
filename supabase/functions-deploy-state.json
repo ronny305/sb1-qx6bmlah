@@ -1,0 +1,13 @@
+{
+  "projectId": "56816913",
+  "functions": {
+    "generate-quote-pdf": {
+      "hasChanged": false,
+      "hash": "3a78c642766a6eba7c3d4d6744b4b9826bcd0510ebed7919f13a5f2cf35702e8"
+    },
+    "send-quote-email": {
+      "hasChanged": false,
+      "hash": "caecbc9f555abecda6f3a7eeaa1c5ce004f6c2da83620feee2cff339e997a5b7"
+    }
+  }
+}

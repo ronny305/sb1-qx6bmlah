@@ -160,7 +160,7 @@ serve(async (req) => {
     
     // Calculate final totals
     const subtotalAfterDiscount = grandTotal - discountAmount
-    const taxAmount = isTaxExempt ? 0 : subtotalAfterDiscount * 0.06 // 6% FL sales tax
+    const taxAmount = isTaxExempt ? 0 : subtotalAfterDiscount * 0.07 // 7% FL sales tax (6% state + 1% Miami-Dade surtax)
     const finalTotal = subtotalAfterDiscount + taxAmount
 
     console.log(`💰 Final calculations: Subtotal: $${subtotalAfterDiscount.toFixed(2)}, Tax: $${taxAmount.toFixed(2)}, Final: $${finalTotal.toFixed(2)}`)
@@ -337,7 +337,7 @@ serve(async (req) => {
                     </tr>
                     ` : `
                     <tr style="background-color: #f8f9fa;">
-                        <td colspan="5"><strong>FL SALES TAX (6%)</strong></td>
+                        <td colspan="5"><strong>FL SALES TAX (7%)</strong></td>
                         <td class="price"><strong>$${taxAmount.toFixed(2)}</strong></td>
                     </tr>
                     `}
@@ -719,7 +719,7 @@ serve(async (req) => {
         <div class="total-box">
             ${discountAmount > 0 ? `ORIGINAL VALUE: $${grandTotal.toFixed(2)}<br>DISCOUNT APPLIED: -$${discountAmount.toFixed(2)}<br>` : ''}
             BEFORE TAX TOTAL: $${subtotalAfterDiscount.toFixed(2)}<br>
-            ${isTaxExempt ? 'FL STATE EXEMPTION APPLIED<br>' : `MIAMI-DADE SALES TAX: $${taxAmount.toFixed(2)}<br>`}
+            ${isTaxExempt ? 'FL STATE EXEMPTION APPLIED<br>' : `FL SALES TAX (7%): ${taxAmount.toFixed(2)}<br>`}
             <span style="font-size: 22px;">FINAL TOTAL: $${finalTotal.toFixed(2)}</span>
         </div>
 
