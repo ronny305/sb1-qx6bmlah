@@ -2,9 +2,9 @@
 
 ## Product intent & audience
 
-- Production rental/equipment rental shop (film gear like Sony FX6, RED Komodo; kitchen/Home Ec equipment like KitchenAid mixers) with customer-facing shop pages ("Production" and "Home Ec") plus an admin area.
-- Features: equipment listings, quote requests, admin login for managing inventory.
-- App is now reconnected to the user's original Supabase database ("One Stop Rentals"), resolving the earlier DB-switch issue. Content includes ~173 real equipment items (dating to July 2025), recent Motorola CP200 combos plus Delivery/Pickup Fee entries, 4 user accounts, 67 quote requests, and pricing schema in place. No sample data present.
+- Production/equipment rental shop ("One Stop Rentals") with customer-facing shop pages ("Production" and "Home Ec") plus an admin area for inventory and quote management.
+- Features: ~173 real equipment items (film gear like Sony FX6, RED Komodo; kitchen gear like KitchenAid mixers), photos, pricing, quote requests (~67), admin login, quote PDF generation, email notifications, email preview page.
+- Connected to the user's original Supabase DB via Bolt; DB is the live single source of truth. No sample data present.
 
 ## Brand personality & voice
 
@@ -12,17 +12,19 @@
 
 ## Visual design & UX direction
 
-- Admin area for inventory management; customer-facing pages organized by category (Production, Home Ec).
-- Equipment items display photos, categories, descriptions, and prices; pricing schema confirmed present in the connected DB.
+- Customer pages organized by category (Production, Home Ec); equipment items show photos, categories, descriptions, prices.
+- Quote documents (PDF, admin detail page) show tax lines labeled "FL Sales Tax (7%)"; emails use mixed labels ("FL Sales Tax", "Miami-Dade Sales Tax").
 
 ## Decisions, constraints & rationale
 
-- User chose the reconnect path (Bolt "Change database") over migrating data into the Bolt database; migration plans are now moot and can be dropped.
-- Data lives in Supabase, connected via Bolt; no temporary/Bolt DB in use anymore.
-- Operational guardrails given to the user: avoid "Disconnect"/"Change database" buttons; if duplicating/remixing the project, untick "Use Bolt database" so the copy keeps pointing at One Stop Rentals; republish the site so the live version uses the original DB.
+- User chose reconnect (Bolt "Change database") over data migration; migration plans are moot.
+- Guardrails for the user: avoid "Disconnect"/"Change database" buttons; when duplicating/remixing, untick "Use Bolt database" so copies still point at One Stop Rentals; republish so the live site uses the original DB.
+- Tax policy: 7% FL sales tax is the intended rate on quotes. As of the last codebase check, PDF and admin quote detail apply 7%, but customer confirmation email, new-quote alert email, and admin email preview still compute 6% — a fix plan was proposed (align emails/preview to 7%, republish the email sender so live emails use it).
+- Tax exemption flag (customer-ticked) correctly zeroes tax across all quote outputs; only the rate is inconsistent.
+- Changing email code requires republishing the email sender to affect outgoing emails.
 
 ## Open questions & assumptions
 
-- Unresolved: user verification that Production/Home Ec pages, photos, admin login, and quote history all display correctly after reconnection; also whether the published site has been republished.
-- Earlier questions about migration, sample-item cleanup, and account counts are resolved/no longer relevant.
-- Assumption: original DB is the single source of truth going forward; it serves as the live (not backup) database.
+- Unresolved: preferred tax label everywhere ("FL Sales Tax (7%)" vs "Miami-Dade Sales Tax (7%)"); whether historical quotes sent at 6% should be flagged (rate change affects only new quotes).
+- Unresolved (prior): user verification that Production/Home Ec pages, photos, admin login, and quote history display correctly post-reconnection; whether site has been republished.
+- Assumption: 7% is the correct rate for all quote documents; original DB remains the single source of truth.
