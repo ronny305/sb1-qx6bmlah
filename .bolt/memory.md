@@ -13,18 +13,18 @@
 ## Visual design & UX direction
 
 - Customer pages organized by category (Production, Home Ec); equipment items show photos, categories, descriptions, prices.
-- Quote documents (PDF, admin detail page) show tax lines labeled "FL Sales Tax (7%)"; emails use mixed labels ("FL Sales Tax", "Miami-Dade Sales Tax").
+- Quote documents (PDF, admin detail page, emails) show tax lines labeled "FL Sales Tax (7%)"; totals sections render in all caps ("FL SALES TAX (7%)"), accepted as-is.
 
 ## Decisions, constraints & rationale
 
 - User chose reconnect (Bolt "Change database") over data migration; migration plans are moot.
 - Guardrails for the user: avoid "Disconnect"/"Change database" buttons; when duplicating/remixing, untick "Use Bolt database" so copies still point at One Stop Rentals; republish so the live site uses the original DB.
-- Tax policy: 7% FL sales tax is the intended rate on quotes. As of the last codebase check, PDF and admin quote detail apply 7%, but customer confirmation email, new-quote alert email, and admin email preview still compute 6% — a fix plan was proposed (align emails/preview to 7%, republish the email sender so live emails use it).
-- Tax exemption flag (customer-ticked) correctly zeroes tax across all quote outputs; only the rate is inconsistent.
+- Tax policy (decided): 7% FL sales tax on quotes, with label "FL Sales Tax (7%)" everywhere. Previously PDF/admin detail were 7% while customer confirmation email, new-quote alert email, and admin email preview used 6%/other labels — plan approved to align all to 7% with the unified label; only the two emails and email preview needed code changes. Historical quotes sent at 6% are left untouched per user instruction.
+- Tax exemption flag (customer-ticked) correctly zeroes tax across all quote outputs; only the rate/label was inconsistent.
 - Changing email code requires republishing the email sender to affect outgoing emails.
 
 ## Open questions & assumptions
 
-- Unresolved: preferred tax label everywhere ("FL Sales Tax (7%)" vs "Miami-Dade Sales Tax (7%)"); whether historical quotes sent at 6% should be flagged (rate change affects only new quotes).
-- Unresolved (prior): user verification that Production/Home Ec pages, photos, admin login, and quote history display correctly post-reconnection; whether site has been republished.
-- Assumption: 7% is the correct rate for all quote documents; original DB remains the single source of truth.
+- Resolved: tax rate/label standardization — user confirmed "FL Sales Tax (7%)" everywhere and said not to check/flag older 6% quotes.
+- Unresolved: verification that all quote outputs (emails, PDF, admin page) display 7% correctly after implementation; whether the email sender and site have been republished.
+- Assumption: original DB remains the single source of truth.
