@@ -66,7 +66,7 @@ const QuoteEmailPreviewPage: React.FC = () => {
   const mockDiscountAmount = 200.00; // Example discount
   const mockIsTaxExempt = false; // Example tax status
   const mockSubtotalAfterDiscount = mockGrandTotal - mockDiscountAmount;
-  const mockTaxAmount = mockIsTaxExempt ? 0 : mockSubtotalAfterDiscount * 0.06; // 6% FL sales tax
+  const mockTaxAmount = mockIsTaxExempt ? 0 : mockSubtotalAfterDiscount * 0.07; // 7% Miami-Dade sales tax
   const mockFinalTotal = mockSubtotalAfterDiscount + mockTaxAmount;
   const mockRentalDays = 7; // Based on mock start/end dates
 
@@ -235,7 +235,7 @@ const QuoteEmailPreviewPage: React.FC = () => {
                     </tr>
                     ` : `
                     <tr style="background-color: #f8f9fa;">
-                        <td colspan="5"><strong>FL SALES TAX (6%)</strong></td>
+                        <td colspan="5"><strong>FL SALES TAX (7%)</strong></td>
                         <td class="price"><strong>$${mockTaxAmount.toFixed(2)}</strong></td>
                     </tr>
                     `}
