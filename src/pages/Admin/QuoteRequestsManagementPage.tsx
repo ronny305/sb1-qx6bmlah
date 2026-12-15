@@ -4,6 +4,7 @@ import { Eye, Calendar, User, Building, FileText, AlertCircle, CheckCircle, Cloc
 import { fetchAllQuoteRequests, fetchDeletedQuoteRequests, updateQuoteRequestStatus, deleteQuoteRequest, restoreQuoteRequest, permanentlyDeleteQuoteRequest, QuoteRequest } from '../../lib/quoteRequests';
 import { formatDateWithoutTimezone } from '../../lib/dateUtils';
 import { useAuth } from '../../contexts/AuthContext';
+import { ReturnBadge, fetchReturnBadges, returnBadgeLabels, returnBadgeStyles } from '../../lib/returns';
 
 const QuoteRequestsManagementPage: React.FC = () => {
   const { profile } = useAuth();
@@ -14,6 +15,8 @@ const QuoteRequestsManagementPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<string>('');
+  const [selectedReturnFilter, setSelectedReturnFilter] = useState<string>('');
+  const [returnBadges, setReturnBadges] = useState<Record<string, ReturnBadge>>({});
   const [updatingStatus, setUpdatingStatus] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -30,7 +33,13 @@ const QuoteRequestsManagementPage: React.FC = () => {
 
   useEffect(() => {
     filterRequests();
-  }, [quoteRequests, deletedRequests, searchTerm, selectedStatus, showDeleted]);
+  }, [quoteRequests, deletedRequests, searchTerm, selectedStatus, selectedReturnFilter, returnBadges, showDeleted]);
+
+  useEffect(() => {
+    fetchReturnBadges()
+      .then(setReturnBadges)
+      .catch(err => console.error('Error loading return summaries:', err));
+  }, []);
 
   const loadQuoteRequests = async () => {
     try {
@@ -66,6 +75,10 @@ const QuoteRequestsManagementPage: React.FC = () => {
 
     if (selectedStatus && !showDeleted) {
       filtered = filtered.filter(request => request.status === selectedStatus);
+    }
+
+    if (selectedReturnFilter && !showDeleted) {
+      filtered = filtered.filter(request => (returnBadges[request.id!] || 'awaiting') === selectedReturnFilter);
     }
 
     setFilteredRequests(filtered);
@@ -236,7 +249,7 @@ const QuoteRequestsManagementPage: React.FC = () => {
       </div>
 
       <div className="bg-white rounded-lg shadow-sm border p-6 mb-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className={`grid grid-cols-1 gap-4 ${showDeleted ? 'md:grid-cols-3' : 'md:grid-cols-2 lg:grid-cols-4'}`}>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
             <input
@@ -260,6 +273,21 @@ const QuoteRequestsManagementPage: React.FC = () => {
                     {status.label}
                   </option>
                 ))}
+              </select>
+            </div>
+          )}
+          {!showDeleted && (
+            <div className="relative">
+              <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
+              <select
+                value={selectedReturnFilter}
+                onChange={(e) => setSelectedReturnFilter(e.target.value)}
+                className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent appearance-none"
+              >
+                <option value="">All Returns</option>
+                <option value="awaiting">{returnBadgeLabels.awaiting}</option>
+                <option value="no_issues">{returnBadgeLabels.no_issues}</option>
+                <option value="issues">{returnBadgeLabels.issues}</option>
               </select>
             </div>
           )}
@@ -398,6 +426,11 @@ const QuoteRequestsManagementPage: React.FC = () => {
                             </div>
                           )}
                         </div>
+                        {returnBadges[request.id!] && returnBadges[request.id!] !== 'awaiting' && (
+                          <span className={`mt-2 inline-flex px-2 py-0.5 text-[11px] font-semibold rounded-full border ${returnBadgeStyles[returnBadges[request.id!]]}`}>
+                            {returnBadgeLabels[returnBadges[request.id!]]}
+                          </span>
+                        )}
                       </td>
                     )}
                     {showDeleted && (

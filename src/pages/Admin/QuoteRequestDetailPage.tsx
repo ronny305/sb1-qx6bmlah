@@ -6,6 +6,14 @@ import { useAuth } from '../../contexts/AuthContext';
 import { fetchAllEquipment } from '../../lib/equipment';
 import { Equipment } from '../../types';
 import { formatDateWithoutTimezone } from '../../lib/dateUtils';
+import ReturnCheckInSection from '../../components/ReturnCheckIn/ReturnCheckInSection';
+import { ReturnBadge, returnBadgeLabels, returnBadgeStyles } from '../../lib/returns';
+
+const auditActionLabels: Record<string, string> = {
+  return_saved: 'Return check-in saved',
+  return_completed: 'Return check-in completed',
+  return_reopened: 'Return check-in reopened',
+};
 
 const QuoteRequestDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -20,6 +28,7 @@ const QuoteRequestDetailPage: React.FC = () => {
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [showAuditLogs, setShowAuditLogs] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const [returnBadge, setReturnBadge] = useState<ReturnBadge | null>(null);
 
   // Equipment and items state
   const [editableItems, setEditableItems] = useState<any[]>([]);
@@ -557,6 +566,11 @@ const QuoteRequestDetailPage: React.FC = () => {
               <span className={`inline-flex px-3 py-1 text-sm font-semibold rounded-full ${getStatusColor(request.status)}`}>
                 {request.status.replace('_', ' ').charAt(0).toUpperCase() + request.status.slice(1)}
               </span>
+              {returnBadge && (
+                <span className={`inline-flex px-3 py-1 text-sm font-semibold rounded-full border ${returnBadgeStyles[returnBadge]}`}>
+                  {returnBadgeLabels[returnBadge]}
+                </span>
+              )}
 
               {!isDeleted && (
                 <select
@@ -1180,6 +1194,17 @@ const QuoteRequestDetailPage: React.FC = () => {
           )}
         </div>
 
+        {id && (
+          <ReturnCheckInSection
+            quoteRequestId={id}
+            quoteItems={Array.isArray(request.items) ? request.items : []}
+            userId={profile?.id}
+            readOnly={!!isDeleted}
+            onBadgeChange={setReturnBadge}
+            onActivityLogged={() => loadAuditLogs(id)}
+          />
+        )}
+
         {/* Audit Log Section */}
         {auditLogs.length > 0 && (
           <div className="mt-8 bg-white rounded-lg shadow-sm border p-6">
@@ -1206,9 +1231,10 @@ const QuoteRequestDetailPage: React.FC = () => {
                           <span className={`inline-block px-2 py-1 text-xs font-semibold rounded-full ${
                             log.action_type === 'deleted' ? 'bg-red-100 text-red-800' :
                             log.action_type === 'restored' ? 'bg-green-100 text-green-800' :
+                            log.action_type.startsWith('return_') ? 'bg-amber-100 text-amber-800' :
                             'bg-gray-100 text-gray-800'
                           }`}>
-                            {log.action_type.toUpperCase()}
+                            {(auditActionLabels[log.action_type] || log.action_type).toUpperCase()}
                           </span>
                           <span className="text-sm text-gray-500">
                             {new Date(log.performed_at).toLocaleString()}
@@ -1219,7 +1245,12 @@ const QuoteRequestDetailPage: React.FC = () => {
                             Reason: {log.details.deletion_reason}
                           </p>
                         )}
-                        {log.customer_snapshot && (
+                        {log.action_type.startsWith('return_') && log.details && (
+                          <p className="text-sm text-gray-700 mt-2">
+                            Damaged: {log.details.damaged ?? 0} | Missing: {log.details.missing ?? 0} | Charges: {Number(log.details.charges ?? 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}
+                          </p>
+                        )}
+                        {log.customer_snapshot?.customer_name && (
                           <div className="text-xs text-gray-500 mt-1">
                             Customer: {log.customer_snapshot.customer_name} ({log.customer_snapshot.customer_email})
                             {log.customer_snapshot.job_name && ` - Job: ${log.customer_snapshot.job_name}`}

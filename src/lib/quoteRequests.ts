@@ -29,7 +29,7 @@ export interface QuoteRequest {
 export interface AuditLogEntry {
   id: string;
   quote_request_id: string;
-  action_type: 'deleted' | 'restored' | 'permanently_deleted';
+  action_type: 'deleted' | 'restored' | 'permanently_deleted' | 'return_saved' | 'return_completed' | 'return_reopened';
   performed_by: string | null;
   performed_at: string;
   details: any;
