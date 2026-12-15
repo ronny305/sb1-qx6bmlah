@@ -25,19 +25,21 @@
 - Changing email code requires republishing the email sender.
 - Quote emails: customer confirmation goes to the address entered on the form; "NEW QUOTE REQUEST" team alert goes to three hardcoded addresses (ONESTOPSUPPLIESMIAMI@gmail.com, caymana@gmail.com, fodaleinc@mac.com). Both send from noreply@onestopproductionrentals.com. Team list is hardcoded — changes need a code edit.
 - Return Check-In (built, admin-only):
-  - Per-item return records linked to quote: quantities out / returned OK / damaged / missing, problem description, severity (minor/major/unusable), charge amount (always manually entered — no replacement-value field needed), who/when checked in.
-  - Split quantities supported; "Mark all returned OK" shortcut; partial saves ("Save Progress"); "Mark Check-In Complete" locks, "Reopen" unlocks; quantity validation warning.
-  - No photo uploads. No customer-facing report or email — stays internal.
-  - Charges summary kept separate from quote totals, tax, and PDF.
-  - Section appears on every quote (user decision, resolved).
-  - Loss/damage charges WILL include 7% FL sales tax on the future invoice (user decision; per-order tax checkbox exists, ticked by default, can be unticked).
-  - Info badge never auto-changes order status — status stays manual. Damage filter on quote list; actions logged in Activity History.
-  - Built as a POST-able record structure intended to feed invoicing next sprint (itemized charges with descriptions/amounts, no re-entry).
-- Activity History was failing due to a missing DB part; that part was added and it now records check-ins.
-- Inventory items have no replacement-value field; not needed since charges are manual.
+  - Per-item return records: quantities out / returned OK / damaged / missing, problem description, severity, manually entered charge amount, who/when checked in. Split quantities; "Mark all returned OK"; partial saves; complete/lock + "Reopen"; quantity validation warning.
+  - No photo uploads; internal only, no customer-facing report or email. Charges kept separate from quote totals/tax/PDF. Appears on every quote. Status never auto-changes. Logged in Activity History.
+  - Built as POST-able record structure to feed invoicing next sprint. Charges on future invoice will include 7% tax (per-order checkbox, ticked by default).
+- Activity History had a missing DB part; added, now records check-ins.
+- Inventory items have no replacement-value field; charges are manual, so not needed.
+- Additional Items feature (approved plan, in progress):
+  - "Additional Items" section on admin quote page, below Requested Equipment, above Discount. For one-off items not in inventory; quote-scoped only — never added to inventory or shown on shop pages.
+  - Same card layout/fields as inventory items (name, description, category, quantity with +/- controls, rate/units/days/subtotal, Remove) minus image. Days from quote rental dates.
+  - "Add Additional Item" form: Name (required), Description, Category, Quantity, Rate per Unit per Day, Units per Item (default 1). Editable/removable; covered by existing unsaved-changes Save/Cancel bar; validation for missing name, zero qty, negative price.
+  - Count toward subtotal, discount, and 7% tax (respecting exemption). Will appear in quote PDF and customer/team emails under an "Additional Items" heading (previously non-inventory items were silently omitted); email sender + PDF need republish.
+  - Included in Return Check-In like inventory items.
 
 ## Open questions & assumptions
 
-- Open security issue: quote requests aren't locked down — anyone could read customer name/email/phone. Fixing requires changing how the quote form submits; assistant offered to fix next, user hasn't answered.
-- Open: verify all quote outputs show 7% after implementation; confirm email sender and site republished; user hasn't answered offer to change hardcoded team email recipients.
+- Open security issue: quote requests aren't locked down — anyone could read customer name/email/phone. Fix requires changing quote form submission; user hasn't answered the offer.
+- Open (Additional Items, awaiting user answers): flat-price option vs per-day only; whether items appear on customer-facing PDF/resend email (assumed yes); Category as dropdown vs free text.
+- Open: verify all quote outputs show 7%; confirm email sender and site republished; user hasn't answered offer to change hardcoded team email recipients.
 - Assumption: original DB remains the single source of truth. Invoicing is next sprint's work and will apply 7% tax to damage/loss charges.
