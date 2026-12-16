@@ -28,19 +28,23 @@
 - Return Check-In (built, admin-only):
   - Per-item return records: quantities out / returned OK / damaged / missing, problem description, severity, manually entered charge amount, who/when checked in. Split quantities; "Mark all returned OK"; partial saves; complete/lock + "Reopen"; quantity validation warning.
   - No photo uploads; internal only, no customer-facing report or email. Charges kept separate from quote totals/tax/PDF. Appears on every quote. Status never auto-changes. Logged in Activity History.
-  - Built as POST-able record structure to feed invoicing next sprint. Charges on future invoice will include 7% tax (per-order checkbox, ticked by default).
-- Inventory items have no replacement-value field; charges are manual, so not needed.
-- Activity History had a missing DB part; added, now records check-ins.
+  - Built as POST-able record structure to feed invoicing next sprint. Future invoice charges will include 7% tax (per-order checkbox, ticked by default).
+- Inventory items have no replacement-value field; charges are manual.
 - Additional Items feature (built):
-  - One-off items stored quote-scoped in their own table; never added to inventory or shown on shop pages.
-  - Priced per day only — no flat-price option (user decided). No category field (user decided — removed from plan).
-  - Fields: Name (required), Description, Quantity, Rate per Unit per Day, Units per Item (default 1). Days from quote rental dates. Editable/removable; covered by existing unsaved-changes Save/Cancel bar; validation for missing name, zero qty, negative price.
-  - Count toward subtotal, discount, and 7% tax (respecting exemption). Customers see them under an "Additional Items" heading in the quote PDF and "Resend Quote to Customer" email (user confirmed); team email shows them too. Email sender + PDF need republish.
-  - Included in Return Check-In like inventory items.
-- Not yet browser-tested: add an item to a quote and download the PDF to verify.
+  - One-off items stored quote-scoped in their own table; never in inventory or on shop pages. Per-day pricing only; no category field (user decisions).
+  - Fields: Name (required), Description, Quantity, Rate per Unit per Day, Units per Item (default 1). Days from quote rental dates; editable/removable; covered by unsaved-changes Save/Cancel bar.
+  - Count toward subtotal, discount, and 7% tax (respecting exemption); appear in customer PDF, "Resend Quote to Customer" email, and team email. Included in Return Check-In.
+- Not yet browser-tested: add an item to a quote and download the PDF.
+- Google Sheets integration (planned, awaiting answers):
+  - No native Bolt–Sheets connection; approach is an Apps Script web app deployed from the user's own sheet; the returned webhook URL is stored securely server-side (never exposed on the site).
+  - Hook into the existing new-quote flow (same step that sends emails) so sheet failures don't break emails or the site.
+  - Row data: date, customer name/company/email/phone, job name, job & PO numbers, rental dates/days, locations, items (compact list incl. Additional Items), subtotal, discount, tax, total, exemption, status.
+  - Options offered: live updates on quote edit (matched by quote ID, no duplicates), one-time backfill of ~67 existing quotes (older ones keep original 6% amounts), one-row-per-quote vs one-row-per-item.
+  - Requires site republish after build; user must create the sheet and deploy the script.
 
 ## Open questions & assumptions
 
 - Open security issue: quote requests aren't locked down — anyone could read customer name/email/phone. Fix requires changing quote form submission; user hasn't answered the offer.
-- Open: confirm email sender and site republished after Additional Items work; verify all quote outputs show 7%; user hasn't answered offer to change hardcoded team email recipients.
+- Sheets plan pending user answers: update-on-edit? backfill existing quotes? row-per-quote vs row-per-item?
+- Open: confirm email sender and site republished after Additional Items work; verify all outputs show 7%; user hasn't answered offer to change hardcoded team email recipients.
 - Assumption: original DB remains the single source of truth. Invoicing is next sprint's work and will apply 7% tax to damage/loss charges.
