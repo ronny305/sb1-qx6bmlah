@@ -15,36 +15,25 @@
 
 - Customer pages organized by category (Production, Home Ec); items show photos, categories, descriptions, prices.
 - Quote outputs (PDF, admin detail, emails) show tax label "FL Sales Tax (7%)"; totals sections render in all caps — accepted as-is.
-- Return Check-In section lives on the admin quote page above Activity History; info badges ("Awaiting Return" / "Returned - No Issues" / "Returned - Issues Found") on quote page, matching filter on quote list.
-- Additional Items section on admin quote page: below Requested Equipment, above Discount. Card layout matching inventory items (name, description, quantity +/-, rate/units/days/subtotal, Remove) minus image and category.
+- Return Check-In section on admin quote page above Activity History; info badges ("Awaiting Return" / "Returned - No Issues" / "Returned - Issues Found") with matching quote-list filter.
+- Additional Items section on admin quote page: below Requested Equipment, above Discount; card layout matching inventory items minus image/category.
 
 ## Decisions, constraints & rationale
 
-- User chose reconnect (Bolt "Change database") over migration; migration plans moot.
-- Guardrails: avoid "Disconnect"/"Change database" buttons; when duplicating/remixing, untick "Use Bolt database"; republish so live site uses original DB.
-- Tax policy: 7% FL sales tax with label "FL Sales Tax (7%)" everywhere. Historical 6% quotes untouched. Tax exemption flag (customer-ticked) zeroes tax across outputs.
+- User chose reconnect (Bolt "Change database") over migration; guardrails: avoid Disconnect/Change database buttons, untick "Use Bolt database" when duplicating, republish so live site uses original DB.
+- Tax: 7% FL sales tax, label "FL Sales Tax (7%)" everywhere; historical 6% quotes untouched; exemption flag zeroes tax across outputs.
 - Changing email code requires republishing the email sender.
-- Quote emails: customer confirmation goes to the address entered on the form; "NEW QUOTE REQUEST" team alert goes to three hardcoded addresses (ONESTOPSUPPLIESMIAMI@gmail.com, caymana@gmail.com, fodaleinc@mac.com). Both send from noreply@onestopproductionrentals.com. Team list is hardcoded — changes need a code edit.
-- Return Check-In (built, admin-only):
-  - Per-item return records: quantities out / returned OK / damaged / missing, problem description, severity, manually entered charge amount, who/when checked in. Split quantities; "Mark all returned OK"; partial saves; complete/lock + "Reopen"; quantity validation warning.
-  - No photo uploads; internal only, no customer-facing report or email. Charges kept separate from quote totals/tax/PDF. Appears on every quote. Status never auto-changes. Logged in Activity History.
-  - Built as POST-able record structure to feed invoicing next sprint. Future invoice charges will include 7% tax (per-order checkbox, ticked by default).
+- Quote emails: customer confirmation → address entered on form; "NEW QUOTE REQUEST" team alert → three hardcoded addresses (ONESTOPSUPPLIESMIAMI@gmail.com, caymana@gmail.com, fodaleinc@mac.com); both send from noreply@onestopproductionrentals.com. Team list hardcoded — changes need code edit; user hasn't answered offer to change it.
+- Return Check-In (built, admin-only): per-item records (quantities out/returned OK/damaged/missing, description, severity, manual charge, who/when), split quantities, partial saves, complete/lock + Reopen, validation warnings; no photos; internal only; charges separate from quote totals/tax/PDF; status never auto-changes; logged in Activity History; POST-able structure to feed invoicing. Future invoice charges will include 7% tax (per-order checkbox, ticked by default).
 - Inventory items have no replacement-value field; charges are manual.
-- Additional Items feature (built):
-  - One-off items stored quote-scoped in their own table; never in inventory or on shop pages. Per-day pricing only; no category field (user decisions).
-  - Fields: Name (required), Description, Quantity, Rate per Unit per Day, Units per Item (default 1). Days from quote rental dates; editable/removable; covered by unsaved-changes Save/Cancel bar.
-  - Count toward subtotal, discount, and 7% tax (respecting exemption); appear in customer PDF, "Resend Quote to Customer" email, and team email. Included in Return Check-In.
-- Not yet browser-tested: add an item to a quote and download the PDF.
-- Google Sheets integration (planned, awaiting answers):
-  - No native Bolt–Sheets connection; approach is an Apps Script web app deployed from the user's own sheet; the returned webhook URL is stored securely server-side (never exposed on the site).
-  - Hook into the existing new-quote flow (same step that sends emails) so sheet failures don't break emails or the site.
-  - Row data: date, customer name/company/email/phone, job name, job & PO numbers, rental dates/days, locations, items (compact list incl. Additional Items), subtotal, discount, tax, total, exemption, status.
-  - Options offered: live updates on quote edit (matched by quote ID, no duplicates), one-time backfill of ~67 existing quotes (older ones keep original 6% amounts), one-row-per-quote vs one-row-per-item.
-  - Requires site republish after build; user must create the sheet and deploy the script.
+- Additional Items (built): quote-scoped table, never in inventory/shop; per-day pricing only; fields Name (required), Description, Quantity, Rate per Unit per Day, Units per Item (default 1); days from quote rental dates; covered by unsaved-changes Save/Cancel bar; counts toward subtotal/discount/tax; appears in PDF, Resend email, team email, and Return Check-In.
+- Not yet browser-tested: add item to a quote and download PDF.
+- Google Sheets integration (planned, awaiting user answers): Apps Script web app from user's own sheet; webhook URL stored securely server-side; hooked into new-quote flow so failures don't break emails/site; row data = customer/job/date/item/financial summary incl. Additional Items; open options: update-on-edit by quote ID, one-time backfill (~67 quotes, old ones keep 6%), row-per-quote vs row-per-item; requires republish + user must deploy script.
+- SECURITY (current focus): quote requests table's access rules exist but are disabled — with the public anon key anyone can read, edit, or delete all quotes (customer PII exposed). Root cause: post-submit read-back of the new quote fails with rules on; that read-back is unused and can be removed. Related hole: the email-sending edge function accepts unauthenticated requests (spoofable sender) and should verify quote server-side and restrict triggers to the new-quote flow + admin Resend. Proposed plan given: remove read-back in both quote forms, enable admin-only rules (insert allowed as pending only), harden email sender, test, republish. User has not yet approved.
 
 ## Open questions & assumptions
 
-- Open security issue: quote requests aren't locked down — anyone could read customer name/email/phone. Fix requires changing quote form submission; user hasn't answered the offer.
-- Sheets plan pending user answers: update-on-edit? backfill existing quotes? row-per-quote vs row-per-item?
-- Open: confirm email sender and site republished after Additional Items work; verify all outputs show 7%; user hasn't answered offer to change hardcoded team email recipients.
-- Assumption: original DB remains the single source of truth. Invoicing is next sprint's work and will apply 7% tax to damage/loss charges.
+- Security fixes pending user approval: quote lock plan and whether to include the email-sender hardening; also asked whether customers ever log in to view their own quotes (if not, quotes become fully admin-only).
+- Sheets plan pending answers: update-on-edit? backfill? row-per-quote vs row-per-item?
+- Open: confirm email sender republished and all outputs show 7%; hardcoded team email recipients unchanged.
+- Assumption: original DB remains single source of truth; invoicing next sprint applies 7% tax to damage/loss charges.
