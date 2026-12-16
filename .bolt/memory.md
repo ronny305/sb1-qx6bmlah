@@ -16,6 +16,7 @@
 - Customer pages organized by category (Production, Home Ec); items show photos, categories, descriptions, prices.
 - Quote outputs (PDF, admin detail, emails) show tax label "FL Sales Tax (7%)"; totals sections render in all caps — accepted as-is.
 - Return Check-In section lives on the admin quote page above Activity History; info badges ("Awaiting Return" / "Returned - No Issues" / "Returned - Issues Found") on quote page, matching filter on quote list.
+- Additional Items section on admin quote page: below Requested Equipment, above Discount. Card layout matching inventory items (name, description, quantity +/-, rate/units/days/subtotal, Remove) minus image and category.
 
 ## Decisions, constraints & rationale
 
@@ -28,18 +29,18 @@
   - Per-item return records: quantities out / returned OK / damaged / missing, problem description, severity, manually entered charge amount, who/when checked in. Split quantities; "Mark all returned OK"; partial saves; complete/lock + "Reopen"; quantity validation warning.
   - No photo uploads; internal only, no customer-facing report or email. Charges kept separate from quote totals/tax/PDF. Appears on every quote. Status never auto-changes. Logged in Activity History.
   - Built as POST-able record structure to feed invoicing next sprint. Charges on future invoice will include 7% tax (per-order checkbox, ticked by default).
-- Activity History had a missing DB part; added, now records check-ins.
 - Inventory items have no replacement-value field; charges are manual, so not needed.
-- Additional Items feature (approved plan, in progress):
-  - "Additional Items" section on admin quote page, below Requested Equipment, above Discount. For one-off items not in inventory; quote-scoped only — never added to inventory or shown on shop pages.
-  - Same card layout/fields as inventory items (name, description, category, quantity with +/- controls, rate/units/days/subtotal, Remove) minus image. Days from quote rental dates.
-  - "Add Additional Item" form: Name (required), Description, Category, Quantity, Rate per Unit per Day, Units per Item (default 1). Editable/removable; covered by existing unsaved-changes Save/Cancel bar; validation for missing name, zero qty, negative price.
-  - Count toward subtotal, discount, and 7% tax (respecting exemption). Will appear in quote PDF and customer/team emails under an "Additional Items" heading (previously non-inventory items were silently omitted); email sender + PDF need republish.
+- Activity History had a missing DB part; added, now records check-ins.
+- Additional Items feature (built):
+  - One-off items stored quote-scoped in their own table; never added to inventory or shown on shop pages.
+  - Priced per day only — no flat-price option (user decided). No category field (user decided — removed from plan).
+  - Fields: Name (required), Description, Quantity, Rate per Unit per Day, Units per Item (default 1). Days from quote rental dates. Editable/removable; covered by existing unsaved-changes Save/Cancel bar; validation for missing name, zero qty, negative price.
+  - Count toward subtotal, discount, and 7% tax (respecting exemption). Customers see them under an "Additional Items" heading in the quote PDF and "Resend Quote to Customer" email (user confirmed); team email shows them too. Email sender + PDF need republish.
   - Included in Return Check-In like inventory items.
+- Not yet browser-tested: add an item to a quote and download the PDF to verify.
 
 ## Open questions & assumptions
 
 - Open security issue: quote requests aren't locked down — anyone could read customer name/email/phone. Fix requires changing quote form submission; user hasn't answered the offer.
-- Open (Additional Items, awaiting user answers): flat-price option vs per-day only; whether items appear on customer-facing PDF/resend email (assumed yes); Category as dropdown vs free text.
-- Open: verify all quote outputs show 7%; confirm email sender and site republished; user hasn't answered offer to change hardcoded team email recipients.
+- Open: confirm email sender and site republished after Additional Items work; verify all quote outputs show 7%; user hasn't answered offer to change hardcoded team email recipients.
 - Assumption: original DB remains the single source of truth. Invoicing is next sprint's work and will apply 7% tax to damage/loss charges.
