@@ -15,6 +15,7 @@ export interface QuoteRequest {
   shooting_locations: string;
   special_requests?: string;
   items: CartItem[];
+  additional_items?: AdditionalItem[];
   status: 'pending' | 'approved' | 'rejected' | 'in_progress' | 'completed';
   created_at?: string;
   updated_at?: string;
@@ -25,6 +26,19 @@ export interface QuoteRequest {
   deletion_reason?: string | null;
   is_deleted?: boolean;
 }
+
+// One-off, non-inventory item priced per unit per day. Ids are negative so they never collide with inventory ids.
+export interface AdditionalItem {
+  id: number;
+  name: string;
+  description: string;
+  quantity: number;
+  pricePerUnit: number;
+  unitsPerItem: number;
+}
+
+export const getAdditionalItemTotal = (item: AdditionalItem, rentalDays: number) =>
+  item.quantity * (item.unitsPerItem || 1) * (item.pricePerUnit || 0) * rentalDays;
 
 export interface AuditLogEntry {
   id: string;

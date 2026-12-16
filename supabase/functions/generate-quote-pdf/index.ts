@@ -45,6 +45,18 @@ interface Equipment {
   units_per_item: number;
 }
 
+interface AdditionalItem {
+  id: number;
+  name: string;
+  description?: string;
+  quantity: number;
+  pricePerUnit: number;
+  unitsPerItem: number;
+}
+
+const escapeHtml = (value: string) =>
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -156,7 +168,27 @@ serve(async (req) => {
       })
     }
 
-    console.log(`💰 Grand total calculated: $${grandTotal.toFixed(2)}`)
+    console.log(`💰 Grand total calculated: ${grandTotal.toFixed(2)}`)
+
+    const additionalItems: AdditionalItem[] = Array.isArray(record.additional_items) ? record.additional_items : []
+    const additionalQuoteItems = additionalItems.map(item => {
+      const unitsPerItem = Number(item.unitsPerItem) || 1
+      const pricePerUnit = Number(item.pricePerUnit) || 0
+      const quantity = Number(item.quantity) || 0
+      const totalUnits = quantity * unitsPerItem
+      const total = totalUnits * pricePerUnit * rentalDays
+      grandTotal += total
+      return {
+        name: escapeHtml(String(item.name || '')),
+        description: escapeHtml(String(item.description || '')),
+        quantity,
+        totalUnits,
+        unitsPerItem,
+        pricePerUnit,
+        days: rentalDays,
+        total
+      }
+    })
 
     // Get discount and tax exempt status from payload
     const discountAmount = quoteRequest.discount_amount || 0
@@ -314,6 +346,24 @@ serve(async (req) => {
                         <td class="price">$${item.total.toFixed(2)}</td>
                     </tr>
                     `).join('')}
+                    ${additionalQuoteItems.length > 0 ? `
+                    <tr style="background-color: #f3f4f6;">
+                        <td colspan="6"><strong>ADDITIONAL ITEMS</strong></td>
+                    </tr>
+                    ${additionalQuoteItems.map(item => `
+                    <tr>
+                        <td>
+                            <strong>${item.name}</strong>
+                            ${item.description ? `<br><small style="color: #666;">${item.description}</small>` : ''}
+                        </td>
+                        <td>${item.quantity}</td>
+                        <td>${item.totalUnits}${item.unitsPerItem > 1 ? ` (${item.quantity} × ${item.unitsPerItem})` : ''}</td>
+                        <td class="price">${item.pricePerUnit.toFixed(2)}</td>
+                        <td>${item.days}</td>
+                        <td class="price">${item.total.toFixed(2)}</td>
+                    </tr>
+                    `).join('')}
+                    ` : ''}
                     <tr style="border-top: 2px solid #333;">
                         <td colspan="5"><strong>EQUIPMENT SUBTOTAL</strong></td>
                         <td class="price"><strong>$${grandTotal.toFixed(2)}</strong></td>

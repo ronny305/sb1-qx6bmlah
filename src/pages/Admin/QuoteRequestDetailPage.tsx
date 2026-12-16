@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, User, Building, Calendar, MapPin, FileText, Package, Phone, Mail, DollarSign, Save, Send, AlertCircle, CheckCircle, Plus, Minus, Trash2, CreditCard as Edit3, Search, Download, RotateCcw, History } from 'lucide-react';
-import { fetchQuoteRequestById, updateQuoteRequestStatus, updateQuoteRequest, resendQuoteEmail, generateQuotePdf, restoreQuoteRequest, fetchAuditLogs, QuoteRequest, AuditLogEntry } from '../../lib/quoteRequests';
+import { fetchQuoteRequestById, updateQuoteRequestStatus, updateQuoteRequest, resendQuoteEmail, generateQuotePdf, restoreQuoteRequest, fetchAuditLogs, getAdditionalItemTotal, QuoteRequest, AuditLogEntry, AdditionalItem } from '../../lib/quoteRequests';
 import { useAuth } from '../../contexts/AuthContext';
 import { fetchAllEquipment } from '../../lib/equipment';
 import { Equipment } from '../../types';
 import { formatDateWithoutTimezone } from '../../lib/dateUtils';
 import ReturnCheckInSection from '../../components/ReturnCheckIn/ReturnCheckInSection';
+import AdditionalItemsSection from '../../components/AdditionalItems/AdditionalItemsSection';
 import { ReturnBadge, returnBadgeLabels, returnBadgeStyles } from '../../lib/returns';
 
 const auditActionLabels: Record<string, string> = {
@@ -32,6 +33,7 @@ const QuoteRequestDetailPage: React.FC = () => {
 
   // Equipment and items state
   const [editableItems, setEditableItems] = useState<any[]>([]);
+  const [editableAdditionalItems, setEditableAdditionalItems] = useState<AdditionalItem[]>([]);
   const [availableEquipment, setAvailableEquipment] = useState<Equipment[]>([]);
   
   // Form state
@@ -87,6 +89,7 @@ const QuoteRequestDetailPage: React.FC = () => {
         setRequest(data);
         setDiscount(data.discount_amount || 0);
         setEditableItems(Array.isArray(data.items) ? [...data.items] : []);
+        setEditableAdditionalItems(Array.isArray(data.additional_items) ? [...data.additional_items] : []);
         setEditedStartDate(data.start_date);
         setEditedEndDate(data.end_date);
       }
@@ -160,8 +163,9 @@ const QuoteRequestDetailPage: React.FC = () => {
 
   const hasUnsavedItemChanges = useMemo(() => {
     if (!request || !Array.isArray(request.items)) return false;
-    return JSON.stringify(editableItems) !== JSON.stringify(request.items);
-  }, [editableItems, request?.items]);
+    return JSON.stringify(editableItems) !== JSON.stringify(request.items) ||
+      JSON.stringify(editableAdditionalItems) !== JSON.stringify(request.additional_items || []);
+  }, [editableItems, editableAdditionalItems, request?.items, request?.additional_items]);
 
   // Always call this useMemo, even if pricedItems might be empty
   const groupedItems = useMemo(() => {
@@ -230,9 +234,10 @@ const QuoteRequestDetailPage: React.FC = () => {
     setSaveError(null);
 
     try {
-      const updatedRequest = await updateQuoteRequest(request.id, { items: editableItems });
+      const updatedRequest = await updateQuoteRequest(request.id, { items: editableItems, additional_items: editableAdditionalItems });
       setRequest(updatedRequest);
       setEditableItems(Array.isArray(updatedRequest.items) ? [...updatedRequest.items] : []);
+      setEditableAdditionalItems(Array.isArray(updatedRequest.additional_items) ? [...updatedRequest.additional_items] : []);
       setSaveSuccess('Items updated successfully!');
       setTimeout(() => setSaveSuccess(null), 3000);
     } catch (err) {
@@ -247,6 +252,7 @@ const QuoteRequestDetailPage: React.FC = () => {
   const handleCancelItemChanges = () => {
     if (request && Array.isArray(request.items)) {
       setEditableItems([...request.items]);
+      setEditableAdditionalItems([...(request.additional_items || [])]);
     }
   };
 
@@ -450,6 +456,9 @@ const QuoteRequestDetailPage: React.FC = () => {
       const totalUnits = item.quantity * unitsPerItem;
       const itemTotal = totalUnits * pricePerUnit * rentalDays;
       grandTotal += itemTotal;
+    });
+    editableAdditionalItems.forEach(item => {
+      grandTotal += getAdditionalItemTotal(item, rentalDays);
     });
 
     const subtotalAfterDiscount = grandTotal - discount;
@@ -1067,6 +1076,13 @@ const QuoteRequestDetailPage: React.FC = () => {
                   })}
                 </div>
               ))}
+
+              <AdditionalItemsSection
+                items={editableAdditionalItems}
+                rentalDays={totals.rentalDays}
+                disabled={isSavingItems || !!isDeleted}
+                onChange={setEditableAdditionalItems}
+              />
               
               {/* Discount Section */}
               <div className="mt-6 pt-4 border-t border-gray-200">
@@ -1163,7 +1179,7 @@ const QuoteRequestDetailPage: React.FC = () => {
               <div className="border-t border-gray-200 pt-4 mt-6">
                 <div className="flex justify-between items-center">
                   <div className="text-sm text-gray-600">
-                    Total Items: {editableItems.reduce((sum, item) => sum + (item?.quantity || 0), 0)}
+                    Total Items: {editableItems.reduce((sum, item) => sum + (item?.quantity || 0), 0) + editableAdditionalItems.reduce((sum, item) => sum + item.quantity, 0)}
                   </div>
                   {totals.grandTotal > 0 && (
                     <div className="text-right">
@@ -1197,7 +1213,12 @@ const QuoteRequestDetailPage: React.FC = () => {
         {id && (
           <ReturnCheckInSection
             quoteRequestId={id}
-            quoteItems={Array.isArray(request.items) ? request.items : []}
+            quoteItems={[
+              ...(Array.isArray(request.items) ? request.items : [])
+                .filter(item => item?.equipment)
+                .map(item => ({ id: item.equipment.id, name: item.equipment.name, quantity: item.quantity })),
+              ...(request.additional_items || []).map(item => ({ id: item.id, name: item.name, quantity: item.quantity })),
+            ]}
             userId={profile?.id}
             readOnly={!!isDeleted}
             onBadgeChange={setReturnBadge}

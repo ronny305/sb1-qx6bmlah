@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ClipboardCheck, CheckCircle2, AlertTriangle, Save, RotateCcw, PackageCheck, Info } from 'lucide-react';
-import { CartItem } from '../../types';
 import {
   QuoteReturn,
   QuoteReturnItem,
   ReturnBadge,
+  ReturnSourceItem,
   ReturnSeverity,
   buildReturnItemsFromQuote,
   fetchQuoteReturn,
@@ -26,7 +26,7 @@ const formatMoney = (value: number) => value.toLocaleString('en-US', { style: 'c
 
 interface ReturnCheckInSectionProps {
   quoteRequestId: string;
-  quoteItems: CartItem[];
+  quoteItems: ReturnSourceItem[];
   userId: string | undefined;
   readOnly: boolean;
   onBadgeChange: (badge: ReturnBadge) => void;

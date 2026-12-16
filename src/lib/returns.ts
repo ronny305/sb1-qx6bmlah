@@ -1,5 +1,4 @@
 import { supabase } from './supabase';
-import { CartItem } from '../types';
 
 export type ReturnSeverity = 'minor' | 'major' | 'unusable';
 export type ReturnRecordStatus = 'in_progress' | 'completed';
@@ -51,13 +50,18 @@ export const returnBadgeStyles: Record<ReturnBadge, string> = {
 };
 
 // Merges duplicate equipment lines so each item has a single return row.
-export const buildReturnItemsFromQuote = (quoteItems: CartItem[], saved: QuoteReturnItem[]): QuoteReturnItem[] => {
+export interface ReturnSourceItem {
+  id: number;
+  name: string;
+  quantity: number;
+}
+
+export const buildReturnItemsFromQuote = (quoteItems: ReturnSourceItem[], saved: QuoteReturnItem[]): QuoteReturnItem[] => {
   const merged = new Map<number, { name: string; quantity: number }>();
   for (const item of quoteItems) {
-    if (!item?.equipment) continue;
-    const existing = merged.get(item.equipment.id);
-    merged.set(item.equipment.id, {
-      name: item.equipment.name,
+    const existing = merged.get(item.id);
+    merged.set(item.id, {
+      name: item.name,
       quantity: (existing?.quantity || 0) + (item.quantity || 0),
     });
   }
