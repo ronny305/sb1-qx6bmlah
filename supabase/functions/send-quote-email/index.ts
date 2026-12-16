@@ -83,12 +83,50 @@ serve(async (req) => {
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
-    // Parse the webhook payload
-    const payload = await req.json()
-    console.log('📨 Received payload:', payload)
+    const payload = await req.json().catch(() => ({}))
+    const quoteId = (payload?.record?.id ?? payload?.id) as unknown
+    const isResend = payload?.isResend === true
 
-    // Extract quote request data from the webhook
-    const record = payload.record || payload
+    if (typeof quoteId !== 'string' || !/^[0-9a-f-]{36}$/i.test(quoteId)) {
+      return new Response(JSON.stringify({ error: 'Invalid request' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
+
+    // Resends must come from a signed-in admin.
+    if (isResend) {
+      const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
+      const { data: userData } = await supabase.auth.getUser(token)
+      const { data: profile } = userData?.user
+        ? await supabase.from('profiles').select('role').eq('id', userData.user.id).maybeSingle()
+        : { data: null }
+      if (profile?.role !== 'admin') {
+        return new Response(JSON.stringify({ error: 'Not authorized' }), {
+          status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+    }
+
+    // Quote details always come from the database, never from the request body.
+    const { data: record, error: recordError } = await supabase
+      .from('quote_requests')
+      .select('*')
+      .eq('id', quoteId)
+      .maybeSingle()
+
+    if (recordError || !record) {
+      return new Response(JSON.stringify({ error: 'Quote request not found' }), {
+        status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
+
+    // Automatic emails are only sent for brand-new quotes.
+    if (!isResend && Date.now() - new Date(record.created_at).getTime() > 15 * 60 * 1000) {
+      return new Response(JSON.stringify({ error: 'Not authorized' }), {
+        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
+
     const quoteRequest: QuoteRequest = {
       id: record.id,
       customer_name: record.customer_name,
@@ -873,7 +911,7 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({ 
         success: true, 
-        message: payload.isResend ? 'Quote email resent successfully' : 'Quote email sent successfully',
+        message: isResend ? 'Quote email resent successfully' : 'Quote email sent successfully',
         customerEmailId: emailResult.id,
         adminEmailId: adminEmailResult ? adminEmailResult.id : null,
         quoteTotal: finalTotal,

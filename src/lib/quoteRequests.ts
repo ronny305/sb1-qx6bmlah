@@ -52,10 +52,9 @@ export interface AuditLogEntry {
 }
 
 // Create a new quote request
-export const createQuoteRequest = async (quoteData: Omit<QuoteRequest, 'id' | 'status' | 'created_at' | 'updated_at'>): Promise<QuoteRequest> => {
-  console.log('Creating quote request with data:', quoteData);
-  
-  const { data, error } = await supabase
+// Visitors can insert but not read quotes, so the new row is not read back.
+export const createQuoteRequest = async (quoteData: Omit<QuoteRequest, 'id' | 'status' | 'created_at' | 'updated_at'>): Promise<void> => {
+  const { error } = await supabase
     .from('quote_requests')
     .insert([{
       customer_name: quoteData.customer_name,
@@ -72,19 +71,12 @@ export const createQuoteRequest = async (quoteData: Omit<QuoteRequest, 'id' | 's
       items: quoteData.items,
       status: 'pending',
       is_tax_exempt: quoteData.is_tax_exempt || false
-    }])
-    .select()
-    .single();
-
-  console.log('Supabase response:', { data, error });
+    }]);
 
   if (error) {
     console.error('Error creating quote request:', error);
     throw new Error(`Failed to create quote request: ${error.message}`);
   }
-
-  console.log('Quote request created successfully:', data);
-  return data as QuoteRequest;
 };
 
 // Fetch all active quote requests (admin only)
@@ -160,13 +152,6 @@ export const updateQuoteRequest = async (id: string, updates: Partial<QuoteReque
 
 // Resend quote email
 export const resendQuoteEmail = async (quoteRequestId: string): Promise<void> => {
-  // First fetch the complete quote request data
-  const quoteRequest = await fetchQuoteRequestById(quoteRequestId);
-  
-  if (!quoteRequest) {
-    throw new Error('Quote request not found');
-  }
-
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
   const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
   
@@ -174,16 +159,19 @@ export const resendQuoteEmail = async (quoteRequestId: string): Promise<void> =>
     throw new Error('Supabase configuration not found');
   }
 
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.access_token) {
+    throw new Error('Please sign in again to resend this quote');
+  }
+
   const response = await fetch(`${supabaseUrl}/functions/v1/send-quote-email`, {
     method: 'POST',
     headers: {
-      'Authorization': `Bearer ${supabaseAnonKey}`,
+      'Authorization': `Bearer ${session.access_token}`,
+      'apikey': supabaseAnonKey,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({
-      ...quoteRequest,
-      isResend: true
-    })
+    body: JSON.stringify({ id: quoteRequestId, isResend: true })
   });
 
   let result;
