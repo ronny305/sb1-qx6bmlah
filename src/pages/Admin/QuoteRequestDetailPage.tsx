@@ -1081,98 +1081,6 @@ const QuoteRequestDetailPage: React.FC = () => {
                 disabled={isSavingItems || !!isDeleted}
                 onChange={setEditableAdditionalItems}
               />
-              
-              {/* Discount Section */}
-              <div className="mt-6 pt-4 border-t border-gray-200">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Discount Amount (USD)
-                </label>
-                <div className="flex items-center space-x-3">
-                  <div className="relative flex-1">
-                    <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">$</span>
-                    <input
-                      type="number"
-                      value={discount}
-                      onChange={handleDiscountChange}
-                      min="0"
-                      max={totals.grandTotal}
-                      step="0.01"
-                      className="w-full pl-8 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                      placeholder="0.00"
-                      disabled={isSavingDiscount || isResending}
-                    />
-                  </div>
-                  <button
-                    onClick={handleSaveDiscount}
-                    disabled={isSavingDiscount || isResending}
-                    className="inline-flex items-center px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors disabled:bg-gray-400"
-                  >
-                    {isSavingDiscount ? (
-                      <>
-                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                        Saving...
-                      </>
-                    ) : (
-                      <>
-                        <Save className="w-5 h-5 mr-2" />
-                        Save Discount
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="mt-6 pt-4 border-t border-gray-200">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <button
-                    onClick={handleResendQuote}
-                    disabled={isResending || isSavingDiscount || isGeneratingPdf || isDeleted}
-                    className="w-full inline-flex items-center justify-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-400"
-                  >
-                    {isResending ? (
-                      <>
-                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                        Resending...
-                      </>
-                    ) : (
-                      <>
-                        <Send className="w-5 h-5 mr-2" />
-                        Resend Quote to Customer
-                      </>
-                    )}
-                  </button>
-                  <button
-                    onClick={handleGeneratePdf}
-                    disabled={isGeneratingPdf || isResending || isSavingDiscount || isDeleted}
-                    className="w-full inline-flex items-center justify-center px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors disabled:bg-gray-400"
-                  >
-                    {isGeneratingPdf ? (
-                      <>
-                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                        Generating PDF...
-                      </>
-                    ) : (
-                      <>
-                        <Download className="w-5 h-5 mr-2" />
-                        Generate Quote PDF
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* Messages */}
-              {(saveSuccess || saveError || resendSuccess || resendError || generatePdfError) && (
-                <div className="mt-4 space-y-2">
-                  {saveSuccess && <div className="flex items-center text-sm text-green-600"><CheckCircle className="w-4 h-4 mr-1" /> {saveSuccess}</div>}
-                  {saveError && <div className="flex items-center text-sm text-red-600"><AlertCircle className="w-4 h-4 mr-1" /> {saveError}</div>}
-                  {resendSuccess && <div className="flex items-center text-sm text-green-600"><CheckCircle className="w-4 h-4 mr-1" /> {resendSuccess}</div>}
-                  {resendError && <div className="flex items-center text-sm text-red-600"><AlertCircle className="w-4 h-4 mr-1" /> {resendError}</div>}
-                  {generatePdfError && <div className="flex items-center text-sm text-red-600"><AlertCircle className="w-4 h-4 mr-1" /> {generatePdfError}</div>}
-                </div>
-              )}
-
             </div>
           ) : (
             <p className="text-gray-500 text-center py-8">No equipment items found in this request.</p>
@@ -1194,6 +1102,101 @@ const QuoteRequestDetailPage: React.FC = () => {
             onActivityLogged={() => loadAuditLogs(id)}
             onChargesChange={setReturnCharges}
           />
+        )}
+
+        {editableItems.length > 0 && (
+          <div className="mt-8 bg-white rounded-lg shadow-sm border p-6">
+        {/* Discount Section */}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Discount Amount (USD)
+          </label>
+          <div className="flex items-center space-x-3">
+            <div className="relative flex-1">
+              <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">$</span>
+              <input
+                type="number"
+                value={discount}
+                onChange={handleDiscountChange}
+                min="0"
+                max={totals.grandTotal}
+                step="0.01"
+                className="w-full pl-8 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                placeholder="0.00"
+                disabled={isSavingDiscount || isResending}
+              />
+            </div>
+            <button
+              onClick={handleSaveDiscount}
+              disabled={isSavingDiscount || isResending}
+              className="inline-flex items-center px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors disabled:bg-gray-400"
+            >
+              {isSavingDiscount ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Save className="w-5 h-5 mr-2" />
+                  Save Discount
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="mt-6 pt-4 border-t border-gray-200">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <button
+              onClick={handleResendQuote}
+              disabled={isResending || isSavingDiscount || isGeneratingPdf || isDeleted}
+              className="w-full inline-flex items-center justify-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-400"
+            >
+              {isResending ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                  Resending...
+                </>
+              ) : (
+                <>
+                  <Send className="w-5 h-5 mr-2" />
+                  Resend Quote to Customer
+                </>
+              )}
+            </button>
+            <button
+              onClick={handleGeneratePdf}
+              disabled={isGeneratingPdf || isResending || isSavingDiscount || isDeleted}
+              className="w-full inline-flex items-center justify-center px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors disabled:bg-gray-400"
+            >
+              {isGeneratingPdf ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                  Generating PDF...
+                </>
+              ) : (
+                <>
+                  <Download className="w-5 h-5 mr-2" />
+                  Generate Quote PDF
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Messages */}
+        {(saveSuccess || saveError || resendSuccess || resendError || generatePdfError) && (
+          <div className="mt-4 space-y-2">
+            {saveSuccess && <div className="flex items-center text-sm text-green-600"><CheckCircle className="w-4 h-4 mr-1" /> {saveSuccess}</div>}
+            {saveError && <div className="flex items-center text-sm text-red-600"><AlertCircle className="w-4 h-4 mr-1" /> {saveError}</div>}
+            {resendSuccess && <div className="flex items-center text-sm text-green-600"><CheckCircle className="w-4 h-4 mr-1" /> {resendSuccess}</div>}
+            {resendError && <div className="flex items-center text-sm text-red-600"><AlertCircle className="w-4 h-4 mr-1" /> {resendError}</div>}
+            {generatePdfError && <div className="flex items-center text-sm text-red-600"><AlertCircle className="w-4 h-4 mr-1" /> {generatePdfError}</div>}
+          </div>
+        )}
+          </div>
         )}
 
         <QuoteSummarySection
