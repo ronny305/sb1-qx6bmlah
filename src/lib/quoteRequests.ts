@@ -25,6 +25,8 @@ export interface QuoteRequest {
   deleted_by?: string | null;
   deletion_reason?: string | null;
   is_deleted?: boolean;
+  invoice_number?: string | null;
+  invoice_sent_at?: string | null;
 }
 
 // One-off, non-inventory item priced per unit per day. Ids are negative so they never collide with inventory ids.
@@ -53,7 +55,7 @@ export const getAdditionalItemTotal = (item: AdditionalItem, rentalDays: number)
 export interface AuditLogEntry {
   id: string;
   quote_request_id: string;
-  action_type: 'deleted' | 'restored' | 'permanently_deleted' | 'return_saved' | 'return_completed' | 'return_reopened';
+  action_type: 'deleted' | 'restored' | 'permanently_deleted' | 'return_saved' | 'return_completed' | 'return_reopened' | 'invoice_sent';
   performed_by: string | null;
   performed_at: string;
   details: any;
@@ -516,4 +518,39 @@ export const generateQuotePdf = async (quoteRequestId: string): Promise<{ pdf: s
 
   const result = await response.json();
   return { pdf: result.pdf, filename: result.filename };
+};
+const callFinalInvoice = async (quoteRequestId: string, action: 'download' | 'send') => {
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+  const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.access_token) {
+    throw new Error('Please sign in again');
+  }
+
+  const response = await fetch(`${supabaseUrl}/functions/v1/final-invoice`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${session.access_token}`,
+      'apikey': supabaseAnonKey,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ quoteRequestId, action }),
+  });
+
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result?.success) {
+    throw new Error(result?.error || `Request failed (${response.status})`);
+  }
+  return result;
+};
+
+export const downloadFinalInvoice = async (quoteRequestId: string): Promise<{ pdf: string; filename: string; invoiceNumber: string }> => {
+  const result = await callFinalInvoice(quoteRequestId, 'download');
+  if (typeof result.pdf !== 'string') throw new Error('No PDF was returned');
+  return { pdf: result.pdf, filename: result.filename, invoiceNumber: result.invoiceNumber };
+};
+
+export const sendFinalInvoice = async (quoteRequestId: string): Promise<{ invoiceNumber: string; sentAt: string }> => {
+  const result = await callFinalInvoice(quoteRequestId, 'send');
+  return { invoiceNumber: result.invoiceNumber, sentAt: result.sentAt };
 };

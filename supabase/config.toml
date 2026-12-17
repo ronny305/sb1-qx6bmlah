@@ -3,3 +3,6 @@ verify_jwt = false
 
 [functions.generate-quote-pdf]
 verify_jwt = true
+
+[functions.final-invoice]
+verify_jwt = true

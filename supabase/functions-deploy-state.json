@@ -8,6 +8,10 @@
     "send-quote-email": {
       "hasChanged": false,
       "hash": "12aa7446c56b5ccb34c9b551268fe201c0ef670ecad4f01066470e2af1755ab7"
+    },
+    "final-invoice": {
+      "hasChanged": false,
+      "hash": "e6228742ef4a29a16bd3bb72b7b3746890f53fed959bc90b0eeb1850502b6600"
     }
   }
 }

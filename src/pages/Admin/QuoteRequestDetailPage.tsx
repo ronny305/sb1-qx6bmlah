@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, User, Building, Calendar, MapPin, FileText, Package, Phone, Mail, DollarSign, Save, Send, AlertCircle, CheckCircle, Plus, Minus, Trash2, CreditCard as Edit3, Search, Download, RotateCcw, History } from 'lucide-react';
-import { fetchQuoteRequestById, updateQuoteRequestStatus, updateQuoteRequest, resendQuoteEmail, generateQuotePdf, restoreQuoteRequest, fetchAuditLogs, getAdditionalItemTotal, getItemDays, withItemDays, QuoteRequest, AuditLogEntry, AdditionalItem } from '../../lib/quoteRequests';
+import { ArrowLeft, User, Building, Calendar, MapPin, FileText, Package, Phone, Mail, DollarSign, Save, Send, AlertCircle, CheckCircle, Plus, Minus, Trash2, CreditCard as Edit3, Search, Download, RotateCcw, History, Receipt } from 'lucide-react';
+import { fetchQuoteRequestById, updateQuoteRequestStatus, updateQuoteRequest, resendQuoteEmail, generateQuotePdf, downloadFinalInvoice, sendFinalInvoice, restoreQuoteRequest, fetchAuditLogs, getAdditionalItemTotal, getItemDays, withItemDays, QuoteRequest, AuditLogEntry, AdditionalItem } from '../../lib/quoteRequests';
 import { useAuth } from '../../contexts/AuthContext';
 import { fetchAllEquipment } from '../../lib/equipment';
 import { Equipment } from '../../types';
@@ -16,6 +16,23 @@ const auditActionLabels: Record<string, string> = {
   return_saved: 'Return check-in saved',
   return_completed: 'Return check-in completed',
   return_reopened: 'Return check-in reopened',
+  invoice_sent: 'Final invoice sent',
+};
+
+const downloadBase64Pdf = (pdf: string, filename: string) => {
+  const binaryString = atob(pdf);
+  const bytes = new Uint8Array(binaryString.length);
+  for (let i = 0; i < binaryString.length; i++) {
+    bytes[i] = binaryString.charCodeAt(i);
+  }
+  const url = window.URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.URL.revokeObjectURL(url);
 };
 
 const QuoteRequestDetailPage: React.FC = () => {
@@ -169,6 +186,8 @@ const QuoteRequestDetailPage: React.FC = () => {
     return JSON.stringify(editableItems) !== JSON.stringify(request.items) ||
       JSON.stringify(editableAdditionalItems) !== JSON.stringify(request.additional_items || []);
   }, [editableItems, editableAdditionalItems, request?.items, request?.additional_items]);
+
+  const isInvoiceStage = !!request && showsReturnCheckIn(request.status);
 
   // Always call this useMemo, even if pricedItems might be empty
   const groupedItems = useMemo(() => {
@@ -331,6 +350,33 @@ const QuoteRequestDetailPage: React.FC = () => {
     }
   };
 
+  const handleSendInvoice = async () => {
+    if (!request?.id) return;
+    const unsavedNote = hasUnsavedItemChanges || discount !== (request.discount_amount || 0)
+      ? '\n\nYou have unsaved changes. The invoice will use the last saved values.'
+      : '';
+    const verb = request.invoice_sent_at ? 'Resend' : 'Send';
+    if (!window.confirm(`${verb} the final invoice to ${request.customer_email}?\n\nThe One Stop team will be CC'd.${unsavedNote}`)) return;
+
+    setIsResending(true);
+    setResendSuccess(null);
+    setResendError(null);
+
+    try {
+      const { invoiceNumber, sentAt } = await sendFinalInvoice(request.id);
+      setRequest(prev => prev ? { ...prev, invoice_number: invoiceNumber, invoice_sent_at: sentAt } : null);
+      setResendSuccess(`Invoice ${invoiceNumber} sent to ${request.customer_email}.`);
+      setTimeout(() => setResendSuccess(null), 5000);
+      loadAuditLogs(request.id);
+    } catch (err) {
+      console.error('Error sending invoice:', err);
+      setResendError(`Failed to send invoice: ${err instanceof Error ? err.message : 'Unknown error'}.`);
+      setTimeout(() => setResendError(null), 6000);
+    } finally {
+      setIsResending(false);
+    }
+  };
+
   const handleResendQuote = async () => {
     if (!request?.id) return;
 
@@ -358,24 +404,17 @@ const QuoteRequestDetailPage: React.FC = () => {
     setGeneratePdfError(null);
 
     try {
-      const { pdf, filename } = await generateQuotePdf(request.id);
-      
-      const binaryString = atob(pdf);
-      const len = binaryString.length;
-      const bytes = new Uint8Array(len);
-      for (let i = 0; i < len; i++) {
-        bytes[i] = binaryString.charCodeAt(i);
+      if (isInvoiceStage) {
+        const { pdf, filename, invoiceNumber } = await downloadFinalInvoice(request.id);
+        downloadBase64Pdf(pdf, filename);
+        setRequest(prev => prev ? { ...prev, invoice_number: invoiceNumber } : null);
+        setSaveSuccess('Invoice PDF downloaded.');
+        setTimeout(() => setSaveSuccess(null), 3000);
+        return;
       }
-      
-      const blob = new Blob([bytes], { type: 'application/pdf' });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
+
+      const { pdf, filename } = await generateQuotePdf(request.id);
+      downloadBase64Pdf(pdf, filename);
 
       setSaveSuccess('PDF generated and downloaded successfully!');
       setTimeout(() => setSaveSuccess(null), 3000);
@@ -579,6 +618,11 @@ const QuoteRequestDetailPage: React.FC = () => {
               <span className={`inline-flex px-3 py-1 text-sm font-semibold rounded-full ${getStatusColor(request.status)}`}>
                 {request.status.replace('_', ' ').charAt(0).toUpperCase() + request.status.slice(1)}
               </span>
+              {request.invoice_number && (
+                <span className="inline-flex px-3 py-1 text-sm font-semibold rounded-full border border-blue-200 bg-blue-50 text-blue-800">
+                  {request.invoice_number}
+                </span>
+              )}
               {returnBadge && showsReturnCheckIn(request.status) && (
                 <span className={`inline-flex px-3 py-1 text-sm font-semibold rounded-full border ${returnBadgeStyles[returnBadge]}`}>
                   {returnBadgeLabels[returnBadge]}
@@ -1159,14 +1203,19 @@ const QuoteRequestDetailPage: React.FC = () => {
         <div className="mt-6 pt-4 border-t border-gray-200">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <button
-              onClick={handleResendQuote}
+              onClick={isInvoiceStage ? handleSendInvoice : handleResendQuote}
               disabled={isResending || isSavingDiscount || isGeneratingPdf || isDeleted}
               className="w-full inline-flex items-center justify-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-400"
             >
               {isResending ? (
                 <>
                   <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                  Resending...
+                  {isInvoiceStage ? 'Sending Invoice...' : 'Resending...'}
+                </>
+              ) : isInvoiceStage ? (
+                <>
+                  <Receipt className="w-5 h-5 mr-2" />
+                  {request.invoice_sent_at ? 'Resend Final Invoice' : 'Send Final Invoice'}
                 </>
               ) : (
                 <>
@@ -1183,16 +1232,24 @@ const QuoteRequestDetailPage: React.FC = () => {
               {isGeneratingPdf ? (
                 <>
                   <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                  Generating PDF...
+                  {isInvoiceStage ? 'Creating Invoice...' : 'Generating PDF...'}
                 </>
               ) : (
                 <>
                   <Download className="w-5 h-5 mr-2" />
-                  Generate Quote PDF
+                  {isInvoiceStage ? 'Download Invoice PDF' : 'Generate Quote PDF'}
                 </>
               )}
             </button>
           </div>
+          {isInvoiceStage && (request.invoice_number || request.invoice_sent_at) && (
+            <p className="mt-3 text-sm text-gray-600">
+              {request.invoice_number && <>Invoice <span className="font-semibold text-gray-900">{request.invoice_number}</span></>}
+              {request.invoice_sent_at
+                ? ` - last sent ${new Date(request.invoice_sent_at).toLocaleString()}`
+                : ' - not sent yet'}
+            </p>
+          )}
         </div>
 
         {/* Messages */}
@@ -1252,6 +1309,7 @@ const QuoteRequestDetailPage: React.FC = () => {
                             log.action_type === 'deleted' ? 'bg-red-100 text-red-800' :
                             log.action_type === 'restored' ? 'bg-green-100 text-green-800' :
                             log.action_type.startsWith('return_') ? 'bg-amber-100 text-amber-800' :
+                            log.action_type === 'invoice_sent' ? 'bg-blue-100 text-blue-800' :
                             'bg-gray-100 text-gray-800'
                           }`}>
                             {(auditActionLabels[log.action_type] || log.action_type).toUpperCase()}
@@ -1268,6 +1326,11 @@ const QuoteRequestDetailPage: React.FC = () => {
                         {log.action_type.startsWith('return_') && log.details && (
                           <p className="text-sm text-gray-700 mt-2">
                             Damaged: {log.details.damaged ?? 0} | Missing: {log.details.missing ?? 0} | Charges: {Number(log.details.charges ?? 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}
+                          </p>
+                        )}
+                        {log.action_type === 'invoice_sent' && log.details && (
+                          <p className="text-sm text-gray-700 mt-2">
+                            {log.details.invoice_number} | Amount due: {Number(log.details.amount_due ?? 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' })} | Sent to: {log.details.sent_to}
                           </p>
                         )}
                         {log.customer_snapshot?.customer_name && (
