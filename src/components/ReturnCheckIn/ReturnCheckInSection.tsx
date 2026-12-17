@@ -4,6 +4,7 @@ import {
   QuoteReturn,
   QuoteReturnItem,
   ReturnBadge,
+  ReturnChargeSummary,
   ReturnSourceItem,
   ReturnSeverity,
   buildReturnItemsFromQuote,
@@ -31,6 +32,7 @@ interface ReturnCheckInSectionProps {
   readOnly: boolean;
   onBadgeChange: (badge: ReturnBadge) => void;
   onActivityLogged: () => void;
+  onChargesChange: (summary: ReturnChargeSummary) => void;
 }
 
 const ReturnCheckInSection: React.FC<ReturnCheckInSectionProps> = ({
@@ -40,6 +42,7 @@ const ReturnCheckInSection: React.FC<ReturnCheckInSectionProps> = ({
   readOnly,
   onBadgeChange,
   onActivityLogged,
+  onChargesChange,
 }) => {
   const [record, setRecord] = useState<QuoteReturn | null>(null);
   const [items, setItems] = useState<QuoteReturnItem[]>([]);
@@ -99,6 +102,18 @@ const ReturnCheckInSection: React.FC<ReturnCheckInSectionProps> = ({
   const overCountedItems = items.filter(i => i.quantity_ok + i.quantity_damaged + i.quantity_missing > i.quantity_out);
   const allAccountedFor = items.every(i => i.quantity_ok + i.quantity_damaged + i.quantity_missing === i.quantity_out);
   const taxAmount = chargesTaxable ? summary.charges * FL_SALES_TAX_RATE : 0;
+
+  useEffect(() => {
+    if (loading || loadError) return;
+    onChargesChange({
+      charges: summary.charges,
+      damaged: summary.damaged,
+      missing: summary.missing,
+      taxable: chargesTaxable,
+      hasUnsavedChanges,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, loadError, summary.charges, summary.damaged, summary.missing, chargesTaxable, hasUnsavedChanges]);
 
   const updateItem = (equipmentId: number, changes: Partial<QuoteReturnItem>) => {
     setItems(prev => prev.map(i => (i.equipment_id === equipmentId ? { ...i, ...changes } : i)));
@@ -183,7 +198,7 @@ const ReturnCheckInSection: React.FC<ReturnCheckInSectionProps> = ({
               Return Check-In
             </h2>
             <p className="text-sm text-gray-500 mt-1">
-              Internal only. Record what came back, what is damaged and what is missing.
+              Record what came back, what is damaged and what is missing. Notes and severity stay internal.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -403,7 +418,7 @@ const ReturnCheckInSection: React.FC<ReturnCheckInSectionProps> = ({
                 )}
                 <p className="text-xs text-gray-500 flex items-center">
                   <Info className="w-3.5 h-3.5 mr-1" />
-                  These charges are separate from the rental quote and do not change its totals or PDF.
+                  Saved charges are added to the Quote Summary below and shown on the customer's PDF and emails.
                 </p>
               </div>
 

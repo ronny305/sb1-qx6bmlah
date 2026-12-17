@@ -224,14 +224,40 @@ serve(async (req) => {
       }
     })
 
-    // Get discount and tax exempt status from payload
-    const discountAmount = record.discount_amount || 0
+    const equipmentTotal = quoteItems.reduce((sum, item) => sum + item.total, 0)
+    const additionalItemsTotal = additionalQuoteItems.reduce((sum, item) => sum + item.total, 0)
+    const discountAmount = Math.min(record.discount_amount || 0, grandTotal)
     const isTaxExempt = record.is_tax_exempt || false
-    
-    // Calculate final totals
+    const FL_SALES_TAX_RATE = 0.07
+
     const subtotalAfterDiscount = grandTotal - discountAmount
-    const taxAmount = isTaxExempt ? 0 : subtotalAfterDiscount * 0.07 // 7% FL sales tax (6% state + 1% Miami-Dade surtax)
-    const finalTotal = subtotalAfterDiscount + taxAmount
+    const taxAmount = isTaxExempt ? 0 : subtotalAfterDiscount * FL_SALES_TAX_RATE
+
+    let ldItems: { name: string; damaged: number; missing: number; description: string; charge: number }[] = []
+    let ldTaxable = true
+    if (record.status === 'returned' || record.status === 'completed') {
+      const [{ data: returnRecord, error: returnError }, { data: returnItems, error: returnItemsError }] = await Promise.all([
+        supabase.from('quote_returns').select('charges_taxable').eq('quote_request_id', record.id).maybeSingle(),
+        supabase.from('quote_return_items').select('equipment_name, quantity_damaged, quantity_missing, issue_description, charge_amount').eq('quote_request_id', record.id),
+      ])
+      if (returnError || returnItemsError) {
+        throw new Error('Failed to load loss and damage charges')
+      }
+      ldTaxable = returnRecord?.charges_taxable ?? true
+      ldItems = (returnItems || [])
+        .filter(i => (i.quantity_damaged > 0 || i.quantity_missing > 0) && Number(i.charge_amount) > 0)
+        .map(i => ({
+          name: escapeHtml(String(i.equipment_name || '')),
+          damaged: i.quantity_damaged,
+          missing: i.quantity_missing,
+          description: escapeHtml(String(i.issue_description || '')),
+          charge: Number(i.charge_amount),
+        }))
+    }
+    const ldCharges = ldItems.reduce((sum, i) => sum + i.charge, 0)
+    const ldTaxApplies = ldTaxable && !isTaxExempt
+    const ldTax = ldTaxApplies ? ldCharges * FL_SALES_TAX_RATE : 0
+    const finalTotal = subtotalAfterDiscount + taxAmount + ldCharges + ldTax
 
     console.log(`💰 Final calculations: Subtotal: $${subtotalAfterDiscount.toFixed(2)}, Tax: $${taxAmount.toFixed(2)}, Final: $${finalTotal.toFixed(2)}`)
 
@@ -398,24 +424,30 @@ serve(async (req) => {
                         </td>
                         <td>${item.quantity}</td>
                         <td>${item.totalUnits}${item.unitsPerItem > 1 ? ` (${item.quantity} × ${item.unitsPerItem})` : ''}</td>
-                        <td class="price">${item.pricePerUnit.toFixed(2)}</td>
+                        <td class="price">$${item.pricePerUnit.toFixed(2)}</td>
                         <td>${item.days}</td>
-                        <td class="price">${item.total.toFixed(2)}</td>
+                        <td class="price">$${item.total.toFixed(2)}</td>
                     </tr>
                     `).join('')}
                     ` : ''}
                     <tr style="border-top: 2px solid #333;">
-                        <td colspan="5"><strong>EQUIPMENT SUBTOTAL</strong></td>
-                        <td class="price"><strong>$${grandTotal.toFixed(2)}</strong></td>
+                        <td colspan="5"><strong>EQUIPMENT</strong></td>
+                        <td class="price"><strong>$${equipmentTotal.toFixed(2)}</strong></td>
                     </tr>
+                    ${additionalItemsTotal > 0 ? `
+                    <tr>
+                        <td colspan="5"><strong>ADDITIONAL ITEMS</strong></td>
+                        <td class="price"><strong>$${additionalItemsTotal.toFixed(2)}</strong></td>
+                    </tr>
+                    ` : ''}
                     ${discountAmount > 0 ? `
                     <tr style="background-color: #fef2f2;">
-                        <td colspan="5" style="color: #dc2626;"><strong>DISCOUNT APPLIED</strong></td>
+                        <td colspan="5" style="color: #dc2626;"><strong>DISCOUNT APPLIED (RENTAL ONLY)</strong></td>
                         <td class="price" style="color: #dc2626;"><strong>-$${discountAmount.toFixed(2)}</strong></td>
                     </tr>
                     ` : ''}
                     <tr style="background-color: #f3f4f6;">
-                        <td colspan="5"><strong>BEFORE TAX TOTAL</strong></td>
+                        <td colspan="5"><strong>RENTAL SUBTOTAL</strong></td>
                         <td class="price"><strong>$${subtotalAfterDiscount.toFixed(2)}</strong></td>
                     </tr>
                     ${isTaxExempt ? `
@@ -429,13 +461,54 @@ serve(async (req) => {
                         <td class="price"><strong>$${taxAmount.toFixed(2)}</strong></td>
                     </tr>
                     `}
+                    ${ldCharges > 0 ? `
+                    <tr style="background-color: #fffbeb;">
+                        <td colspan="5"><strong>LOSS &amp; DAMAGE CHARGES</strong></td>
+                        <td class="price"><strong>$${ldCharges.toFixed(2)}</strong></td>
+                    </tr>
+                    ${ldTaxApplies ? `
+                    <tr style="background-color: #fffbeb;">
+                        <td colspan="5"><strong>FL SALES TAX (7%) ON LOSS &amp; DAMAGE</strong></td>
+                        <td class="price"><strong>$${ldTax.toFixed(2)}</strong></td>
+                    </tr>
+                    ` : ''}
+                    ` : ''}
                     <tr class="total-row">
-                        <td colspan="5"><strong>AFTER TAX TOTAL</strong></td>
+                        <td colspan="5"><strong>GRAND TOTAL</strong></td>
                         <td class="price"><strong>$${finalTotal.toFixed(2)}</strong></td>
                     </tr>
                 </tbody>
             </table>
         </div>
+
+        ${ldItems.length > 0 ? `
+        <div class="quote-details">
+            <h3>Loss &amp; Damage Charges</h3>
+            <table class="quote-table">
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th>Damaged</th>
+                        <th>Missing</th>
+                        <th>Charge</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${ldItems.map(item => `
+                    <tr>
+                        <td>
+                            <strong>${item.name}</strong>
+                            ${item.description ? `<br><small style="color: #666;">${item.description}</small>` : ''}
+                        </td>
+                        <td>${item.damaged}</td>
+                        <td>${item.missing}</td>
+                        <td class="price">$${item.charge.toFixed(2)}</td>
+                    </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        </div>
+        ` : ''}
 
         <div class="contact-info">
             <h3>Driver Information</h3>
@@ -547,10 +620,11 @@ serve(async (req) => {
         <p>Dear ${quoteRequest.customer_name},</p>
         <p>Thank you for submitting your equipment quote request. Attached is your detailed quote and a credit card authorization form for your convenience.</p>
         
-        ${discountAmount > 0 || isTaxExempt ? `
+        ${discountAmount > 0 || isTaxExempt || ldCharges > 0 ? `
         <div class="quote-notes">
             <h3>Quote Notes</h3>
             ${discountAmount > 0 ? `<p><strong>💰 Discount Applied:</strong> A discount of $${discountAmount.toFixed(2)} has been applied to your quote.</p>` : ''}
+            ${ldCharges > 0 ? `<p><strong>Loss &amp; Damage Charges:</strong> Loss and damage charges of $${(ldCharges + ldTax).toFixed(2)}${ldTax > 0 ? ' (including FL Sales Tax)' : ''} have been added to your quote. See the attached quote for details.</p>` : ''}
             ${isTaxExempt ? `<p><strong>🆓 Tax Exempt Status:</strong> This quote is marked as tax-exempt. Please ensure you have your Florida State Exemption Form ready for pickup/delivery.</p>` : ''}
         </div>
         ` : ''}
@@ -811,8 +885,8 @@ serve(async (req) => {
                         <small>Qty: ${item.quantity} × ${item.unitsPerItem} = ${item.totalUnits} total units</small>
                     </div>
                     <div style="text-align: right;">
-                        <strong>${item.total.toFixed(2)}</strong><br>
-                        <small>${item.pricePerUnit.toFixed(2)}/unit/day × ${item.days} days</small>
+                        <strong>$${item.total.toFixed(2)}</strong><br>
+                        <small>$${item.pricePerUnit.toFixed(2)}/unit/day × ${item.days} days</small>
                     </div>
                 </div>
             `).join('')}
@@ -820,10 +894,14 @@ serve(async (req) => {
         </div>
 
         <div class="total-box">
-            ${discountAmount > 0 ? `ORIGINAL VALUE: $${grandTotal.toFixed(2)}<br>DISCOUNT APPLIED: -$${discountAmount.toFixed(2)}<br>` : ''}
-            BEFORE TAX TOTAL: $${subtotalAfterDiscount.toFixed(2)}<br>
-            ${isTaxExempt ? 'FL STATE EXEMPTION APPLIED<br>' : `FL SALES TAX (7%): ${taxAmount.toFixed(2)}<br>`}
-            <span style="font-size: 22px;">FINAL TOTAL: $${finalTotal.toFixed(2)}</span>
+            EQUIPMENT: $${equipmentTotal.toFixed(2)}<br>
+            ${additionalItemsTotal > 0 ? `ADDITIONAL ITEMS: $${additionalItemsTotal.toFixed(2)}<br>` : ''}
+            ${discountAmount > 0 ? `DISCOUNT APPLIED (RENTAL ONLY): -$${discountAmount.toFixed(2)}<br>` : ''}
+            RENTAL SUBTOTAL: $${subtotalAfterDiscount.toFixed(2)}<br>
+            ${isTaxExempt ? 'FL STATE EXEMPTION APPLIED<br>' : `FL SALES TAX (7%): $${taxAmount.toFixed(2)}<br>`}
+            ${ldCharges > 0 ? `LOSS &amp; DAMAGE CHARGES: $${ldCharges.toFixed(2)}<br>` : ''}
+            ${ldTax > 0 ? `FL SALES TAX (7%) ON LOSS &amp; DAMAGE: $${ldTax.toFixed(2)}<br>` : ''}
+            <span style="font-size: 22px;">GRAND TOTAL: $${finalTotal.toFixed(2)}</span>
         </div>
 
         <div class="action-needed">

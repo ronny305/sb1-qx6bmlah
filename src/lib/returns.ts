@@ -25,6 +25,16 @@ export interface QuoteReturnItem {
   charge_amount: number;
 }
 
+export interface ReturnChargeSummary {
+  charges: number;
+  damaged: number;
+  missing: number;
+  taxable: boolean;
+  hasUnsavedChanges: boolean;
+}
+
+export const showsReturnCheckIn = (status: string) => status === 'returned' || status === 'completed';
+
 export interface QuoteReturnData {
   record: QuoteReturn | null;
   items: QuoteReturnItem[];

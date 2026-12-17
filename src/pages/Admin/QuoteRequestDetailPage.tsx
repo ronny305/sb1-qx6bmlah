@@ -8,7 +8,8 @@ import { Equipment } from '../../types';
 import { formatDateWithoutTimezone } from '../../lib/dateUtils';
 import ReturnCheckInSection from '../../components/ReturnCheckIn/ReturnCheckInSection';
 import AdditionalItemsSection from '../../components/AdditionalItems/AdditionalItemsSection';
-import { ReturnBadge, returnBadgeLabels, returnBadgeStyles } from '../../lib/returns';
+import QuoteSummarySection from '../../components/QuoteSummary/QuoteSummarySection';
+import { ReturnBadge, ReturnChargeSummary, returnBadgeLabels, returnBadgeStyles, showsReturnCheckIn } from '../../lib/returns';
 
 const auditActionLabels: Record<string, string> = {
   return_saved: 'Return check-in saved',
@@ -30,6 +31,7 @@ const QuoteRequestDetailPage: React.FC = () => {
   const [showAuditLogs, setShowAuditLogs] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [returnBadge, setReturnBadge] = useState<ReturnBadge | null>(null);
+  const [returnCharges, setReturnCharges] = useState<ReturnChargeSummary | null>(null);
 
   // Equipment and items state
   const [editableItems, setEditableItems] = useState<any[]>([]);
@@ -440,34 +442,28 @@ const QuoteRequestDetailPage: React.FC = () => {
 
   // Calculate totals
   const calculateTotals = () => {
-    if (!request) return { grandTotal: 0, finalTotal: 0, taxAmount: 0, rentalDays: 1 };
+    if (!request) return { grandTotal: 0, equipmentTotal: 0, additionalItemsTotal: 0, rentalDays: 1 };
 
     const startDate = new Date(request.start_date);
     const endDate = new Date(request.end_date);
     const timeDiff = endDate.getTime() - startDate.getTime();
     const rentalDays = Math.max(1, Math.floor(timeDiff / (1000 * 3600 * 24)) - 1);
 
-    let grandTotal = 0;
+    let equipmentTotal = 0;
     editableItems.forEach(item => {
       if (!item?.equipment) return;
       
       const pricePerUnit = item.equipment.pricePerUnit || 0;
       const unitsPerItem = item.equipment.unitsPerItem || 1;
       const totalUnits = item.quantity * unitsPerItem;
-      const itemTotal = totalUnits * pricePerUnit * rentalDays;
-      grandTotal += itemTotal;
+      equipmentTotal += totalUnits * pricePerUnit * rentalDays;
     });
-    editableAdditionalItems.forEach(item => {
-      grandTotal += getAdditionalItemTotal(item, rentalDays);
-    });
+    const additionalItemsTotal = editableAdditionalItems.reduce(
+      (sum, item) => sum + getAdditionalItemTotal(item, rentalDays),
+      0
+    );
 
-    const subtotalAfterDiscount = grandTotal - discount;
-    const isTaxExempt = request.is_tax_exempt || false;
-    const FL_SALES_TAX_RATE = 0.07;
-    const taxAmount = isTaxExempt ? 0 : subtotalAfterDiscount * FL_SALES_TAX_RATE;
-    const finalTotal = subtotalAfterDiscount + taxAmount;
-
-    return { grandTotal, finalTotal, taxAmount, rentalDays, subtotalAfterDiscount, isTaxExempt };
+    return { grandTotal: equipmentTotal + additionalItemsTotal, equipmentTotal, additionalItemsTotal, rentalDays };
   };
 
   const totals = calculateTotals();
@@ -478,6 +474,7 @@ const QuoteRequestDetailPage: React.FC = () => {
       case 'approved': return 'bg-green-100 text-green-800';
       case 'rejected': return 'bg-red-100 text-red-800';
       case 'in_progress': return 'bg-blue-100 text-blue-800';
+      case 'returned': return 'bg-teal-100 text-teal-800';
       case 'completed': return 'bg-purple-100 text-purple-800';
       default: return 'bg-gray-100 text-gray-800';
     }
@@ -575,7 +572,7 @@ const QuoteRequestDetailPage: React.FC = () => {
               <span className={`inline-flex px-3 py-1 text-sm font-semibold rounded-full ${getStatusColor(request.status)}`}>
                 {request.status.replace('_', ' ').charAt(0).toUpperCase() + request.status.slice(1)}
               </span>
-              {returnBadge && (
+              {returnBadge && showsReturnCheckIn(request.status) && (
                 <span className={`inline-flex px-3 py-1 text-sm font-semibold rounded-full border ${returnBadgeStyles[returnBadge]}`}>
                   {returnBadgeLabels[returnBadge]}
                 </span>
@@ -591,6 +588,7 @@ const QuoteRequestDetailPage: React.FC = () => {
                   <option value="pending">Pending</option>
                   <option value="approved">Approved</option>
                   <option value="in_progress">In Progress</option>
+                  <option value="returned">Returned</option>
                   <option value="completed">Completed</option>
                   <option value="rejected">Rejected</option>
                 </select>
@@ -1175,42 +1173,13 @@ const QuoteRequestDetailPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Total Summary */}
-              <div className="border-t border-gray-200 pt-4 mt-6">
-                <div className="flex justify-between items-center">
-                  <div className="text-sm text-gray-600">
-                    Total Items: {editableItems.reduce((sum, item) => sum + (item?.quantity || 0), 0) + editableAdditionalItems.reduce((sum, item) => sum + item.quantity, 0)}
-                  </div>
-                  {totals.grandTotal > 0 && (
-                    <div className="text-right">
-                      {discount > 0 && <div className="text-sm text-gray-600 line-through">Subtotal: ${totals.grandTotal.toFixed(2)}</div>}
-                      {discount > 0 && <div className="text-sm text-red-600">Discount: -${discount.toFixed(2)}</div>}
-                      <div className="text-lg font-bold text-gray-900 mt-1">
-                        Before Tax Total: ${totals.subtotalAfterDiscount.toFixed(2)}
-                      </div>
-                      {!totals.isTaxExempt && totals.taxAmount > 0 && (
-                        <div className="text-sm text-gray-600">FL Sales Tax (7%): ${totals.taxAmount.toFixed(2)}</div>
-                      )}
-                      {totals.isTaxExempt && (
-                        <div className="text-sm text-green-600 font-medium">Tax Exempt</div>
-                      )}
-                      <div className="text-2xl font-bold text-red-600 mt-2">
-                        After Tax Total: ${totals.finalTotal.toFixed(2)}
-                      </div>
-                      <div className="text-sm text-gray-600">
-                        For {totals.rentalDays} day{totals.rentalDays !== 1 ? 's' : ''}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
             </div>
           ) : (
             <p className="text-gray-500 text-center py-8">No equipment items found in this request.</p>
           )}
         </div>
 
-        {id && (
+        {id && showsReturnCheckIn(request.status) && (
           <ReturnCheckInSection
             quoteRequestId={id}
             quoteItems={[
@@ -1223,8 +1192,23 @@ const QuoteRequestDetailPage: React.FC = () => {
             readOnly={!!isDeleted}
             onBadgeChange={setReturnBadge}
             onActivityLogged={() => loadAuditLogs(id)}
+            onChargesChange={setReturnCharges}
           />
         )}
+
+        <QuoteSummarySection
+          equipmentTotal={totals.equipmentTotal}
+          additionalItemsTotal={totals.additionalItemsTotal}
+          discount={discount}
+          isTaxExempt={request.is_tax_exempt || false}
+          rentalDays={totals.rentalDays}
+          totalItems={
+            editableItems.reduce((sum, item) => sum + (item?.quantity || 0), 0) +
+            editableAdditionalItems.reduce((sum, item) => sum + item.quantity, 0)
+          }
+          lossAndDamage={showsReturnCheckIn(request.status) ? returnCharges : null}
+          hasUnsavedChanges={hasUnsavedItemChanges || discount !== (request.discount_amount || 0)}
+        />
 
         {/* Audit Log Section */}
         {auditLogs.length > 0 && (

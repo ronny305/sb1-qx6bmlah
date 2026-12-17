@@ -3,11 +3,11 @@
   "functions": {
     "generate-quote-pdf": {
       "hasChanged": false,
-      "hash": "328734cea4713bed5464914f71b44363f27a3885e34c92a846ab54c936b0a360"
+      "hash": "c577f95e657c200a698bb64962b63f329e4e61a61d32731e6c833e5d25c5a55b"
     },
     "send-quote-email": {
       "hasChanged": false,
-      "hash": "14c11c6e0308dbbbc0c80fd9b2817ffae56cf44d3694f6066bbfa9b2cc98e9b1"
+      "hash": "d500c7542da65dc6a0da31deb790ce140ef6d1444ea3758e6a5e5e816dcb0a8f"
     }
   }
 }

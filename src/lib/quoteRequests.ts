@@ -16,7 +16,7 @@ export interface QuoteRequest {
   special_requests?: string;
   items: CartItem[];
   additional_items?: AdditionalItem[];
-  status: 'pending' | 'approved' | 'rejected' | 'in_progress' | 'completed';
+  status: 'pending' | 'approved' | 'rejected' | 'in_progress' | 'returned' | 'completed';
   created_at?: string;
   updated_at?: string;
   is_tax_exempt?: boolean;

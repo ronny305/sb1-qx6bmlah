@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, Calendar, User, Building, FileText, AlertCircle, CheckCircle, Clock, XCircle, Filter, Search, Trash2, RotateCcw, Archive } from 'lucide-react';
+import { Eye, Calendar, User, Building, FileText, AlertCircle, CheckCircle, Clock, XCircle, Filter, Search, Trash2, RotateCcw, Archive, PackageCheck } from 'lucide-react';
 import { fetchAllQuoteRequests, fetchDeletedQuoteRequests, updateQuoteRequestStatus, deleteQuoteRequest, restoreQuoteRequest, permanentlyDeleteQuoteRequest, QuoteRequest } from '../../lib/quoteRequests';
 import { formatDateWithoutTimezone } from '../../lib/dateUtils';
 import { useAuth } from '../../contexts/AuthContext';
@@ -175,6 +175,7 @@ const QuoteRequestsManagementPage: React.FC = () => {
       case 'approved': return <CheckCircle className="w-4 h-4 text-green-600" />;
       case 'rejected': return <XCircle className="w-4 h-4 text-red-600" />;
       case 'in_progress': return <Clock className="w-4 h-4 text-blue-600" />;
+      case 'returned': return <PackageCheck className="w-4 h-4 text-teal-600" />;
       case 'completed': return <CheckCircle className="w-4 h-4 text-purple-600" />;
       default: return <AlertCircle className="w-4 h-4 text-gray-600" />;
     }
@@ -186,6 +187,7 @@ const QuoteRequestsManagementPage: React.FC = () => {
       case 'approved': return 'bg-green-100 text-green-800';
       case 'rejected': return 'bg-red-100 text-red-800';
       case 'in_progress': return 'bg-blue-100 text-blue-800';
+      case 'returned': return 'bg-teal-100 text-teal-800';
       case 'completed': return 'bg-purple-100 text-purple-800';
       default: return 'bg-gray-100 text-gray-800';
     }
@@ -196,6 +198,7 @@ const QuoteRequestsManagementPage: React.FC = () => {
     { value: 'pending', label: 'Pending' },
     { value: 'approved', label: 'Approved' },
     { value: 'in_progress', label: 'In Progress' },
+    { value: 'returned', label: 'Returned' },
     { value: 'completed', label: 'Completed' },
     { value: 'rejected', label: 'Rejected' }
   ];
@@ -417,6 +420,7 @@ const QuoteRequestsManagementPage: React.FC = () => {
                             <option value="pending">Pending</option>
                             <option value="approved">Approved</option>
                             <option value="in_progress">In Progress</option>
+                            <option value="returned">Returned</option>
                             <option value="completed">Completed</option>
                             <option value="rejected">Rejected</option>
                           </select>
