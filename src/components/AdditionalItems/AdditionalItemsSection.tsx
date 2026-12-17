@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { PackagePlus, Plus, Minus, Trash2, CreditCard as Edit3, X, Save } from 'lucide-react';
-import { AdditionalItem, getAdditionalItemTotal } from '../../lib/quoteRequests';
+import { AdditionalItem, getAdditionalItemTotal, getItemDays, withItemDays } from '../../lib/quoteRequests';
+import ItemDaysControl from '../ItemDaysControl';
 
 interface AdditionalItemsSectionProps {
   items: AdditionalItem[];
@@ -180,10 +181,12 @@ const AdditionalItemsSection: React.FC<AdditionalItemsSectionProps> = ({ items, 
                   <span className="text-gray-600">Total Units:</span>
                   <div className="font-semibold text-gray-900">{item.quantity * (item.unitsPerItem || 1)}</div>
                 </div>
-                <div>
-                  <span className="text-gray-600">Days:</span>
-                  <div className="font-semibold text-gray-900">{rentalDays}</div>
-                </div>
+                <ItemDaysControl
+                  days={getItemDays(item.days, rentalDays)}
+                  rentalDays={rentalDays}
+                  disabled={disabled}
+                  onChange={days => onChange(items.map(i => (i.id === item.id ? withItemDays(i, days, rentalDays) : i)))}
+                />
                 <div>
                   <span className="text-gray-600">Subtotal:</span>
                   <div className="font-bold text-red-600">${getAdditionalItemTotal(item, rentalDays).toFixed(2)}</div>

@@ -12,6 +12,7 @@ interface QuoteSummarySectionProps {
   discount: number;
   isTaxExempt: boolean;
   rentalDays: number;
+  hasCustomDays: boolean;
   totalItems: number;
   lossAndDamage: ReturnChargeSummary | null;
   hasUnsavedChanges: boolean;
@@ -30,6 +31,7 @@ const QuoteSummarySection: React.FC<QuoteSummarySectionProps> = ({
   discount,
   isTaxExempt,
   rentalDays,
+  hasCustomDays,
   totalItems,
   lossAndDamage,
   hasUnsavedChanges,
@@ -60,7 +62,7 @@ const QuoteSummarySection: React.FC<QuoteSummarySectionProps> = ({
           Quote Summary
         </h2>
         <div className="text-sm text-gray-500">
-          {totalItems} item{totalItems !== 1 ? 's' : ''} for {rentalDays} day{rentalDays !== 1 ? 's' : ''}
+          {totalItems} item{totalItems !== 1 ? 's' : ''} for {hasCustomDays ? `various days (up to ${rentalDays})` : `${rentalDays} day${rentalDays !== 1 ? 's' : ''}`}
         </div>
       </div>
 

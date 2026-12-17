@@ -14,6 +14,7 @@ export interface Equipment {
 export interface CartItem {
   equipment: Equipment;
   quantity: number;
+  days?: number;
 }
 
 export interface QuoteRequest {

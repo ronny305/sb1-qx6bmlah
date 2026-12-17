@@ -20,6 +20,7 @@ interface QuoteRequestItem {
     price: number;
   };
   quantity: number;
+  days?: number;
 }
 
 interface QuoteRequest {
@@ -50,6 +51,13 @@ interface AdditionalItem {
   quantity: number;
   pricePerUnit: number;
   unitsPerItem: number;
+  days?: number;
+}
+
+// Items may be rented for fewer days than the quote; anything missing or out of range falls back to the full period.
+const getItemDays = (days: unknown, rentalDays: number) => {
+  const value = Math.floor(Number(days))
+  return value >= 1 ? Math.min(value, rentalDays) : rentalDays
 }
 
 const escapeHtml = (value: string) =>
@@ -186,7 +194,8 @@ serve(async (req) => {
 
       const pricePerUnit = equipment.price_per_unit || 0
       const totalUnits = item.quantity * (equipment.units_per_item || 1)
-      const itemTotal = totalUnits * pricePerUnit * rentalDays
+      const itemDays = getItemDays(item.days, rentalDays)
+      const itemTotal = totalUnits * pricePerUnit * itemDays
       grandTotal += itemTotal
 
       quoteItems.push({
@@ -195,7 +204,7 @@ serve(async (req) => {
         totalUnits: totalUnits,
         unitsPerItem: equipment.units_per_item || 1,
         pricePerUnit: pricePerUnit,
-        days: rentalDays,
+        days: itemDays,
         total: itemTotal,
         category: equipment.category,
         description: equipment.description
@@ -210,7 +219,8 @@ serve(async (req) => {
       const pricePerUnit = Number(item.pricePerUnit) || 0
       const quantity = Number(item.quantity) || 0
       const totalUnits = quantity * unitsPerItem
-      const total = totalUnits * pricePerUnit * rentalDays
+      const itemDays = getItemDays(item.days, rentalDays)
+      const total = totalUnits * pricePerUnit * itemDays
       grandTotal += total
       return {
         name: escapeHtml(String(item.name || '')),
@@ -219,7 +229,7 @@ serve(async (req) => {
         totalUnits,
         unitsPerItem,
         pricePerUnit,
-        days: rentalDays,
+        days: itemDays,
         total
       }
     })

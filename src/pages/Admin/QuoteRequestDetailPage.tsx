@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, User, Building, Calendar, MapPin, FileText, Package, Phone, Mail, DollarSign, Save, Send, AlertCircle, CheckCircle, Plus, Minus, Trash2, CreditCard as Edit3, Search, Download, RotateCcw, History } from 'lucide-react';
-import { fetchQuoteRequestById, updateQuoteRequestStatus, updateQuoteRequest, resendQuoteEmail, generateQuotePdf, restoreQuoteRequest, fetchAuditLogs, getAdditionalItemTotal, QuoteRequest, AuditLogEntry, AdditionalItem } from '../../lib/quoteRequests';
+import { fetchQuoteRequestById, updateQuoteRequestStatus, updateQuoteRequest, resendQuoteEmail, generateQuotePdf, restoreQuoteRequest, fetchAuditLogs, getAdditionalItemTotal, getItemDays, withItemDays, QuoteRequest, AuditLogEntry, AdditionalItem } from '../../lib/quoteRequests';
 import { useAuth } from '../../contexts/AuthContext';
 import { fetchAllEquipment } from '../../lib/equipment';
 import { Equipment } from '../../types';
 import { formatDateWithoutTimezone } from '../../lib/dateUtils';
 import ReturnCheckInSection from '../../components/ReturnCheckIn/ReturnCheckInSection';
 import AdditionalItemsSection from '../../components/AdditionalItems/AdditionalItemsSection';
+import ItemDaysControl from '../../components/ItemDaysControl';
 import QuoteSummarySection from '../../components/QuoteSummary/QuoteSummarySection';
 import { ReturnBadge, ReturnChargeSummary, returnBadgeLabels, returnBadgeStyles, showsReturnCheckIn } from '../../lib/returns';
 
@@ -185,7 +186,7 @@ const QuoteRequestDetailPage: React.FC = () => {
       const pricePerUnit = item.equipment.pricePerUnit || 0;
       const unitsPerItem = item.equipment.unitsPerItem || 1;
       const totalUnits = item.quantity * unitsPerItem;
-      const itemTotal = totalUnits * pricePerUnit * rentalDays;
+      const itemTotal = totalUnits * pricePerUnit * getItemDays(item.days, rentalDays);
       
       return {
         ...item,
@@ -219,6 +220,12 @@ const QuoteRequestDetailPage: React.FC = () => {
           ? { ...item, quantity: newQuantity }
           : item
       )
+    );
+  };
+
+  const handleDaysChangeById = (equipmentId: number, days: number) => {
+    setEditableItems(prev =>
+      prev.map(item => (item.equipment.id === equipmentId ? withItemDays(item, days, totals.rentalDays) : item))
     );
   };
 
@@ -456,7 +463,7 @@ const QuoteRequestDetailPage: React.FC = () => {
       const pricePerUnit = item.equipment.pricePerUnit || 0;
       const unitsPerItem = item.equipment.unitsPerItem || 1;
       const totalUnits = item.quantity * unitsPerItem;
-      equipmentTotal += totalUnits * pricePerUnit * rentalDays;
+      equipmentTotal += totalUnits * pricePerUnit * getItemDays(item.days, rentalDays);
     });
     const additionalItemsTotal = editableAdditionalItems.reduce(
       (sum, item) => sum + getAdditionalItemTotal(item, rentalDays),
@@ -1054,14 +1061,16 @@ const QuoteRequestDetailPage: React.FC = () => {
                                     <span className="text-gray-600">Total Units:</span>
                                     <div className="font-semibold text-gray-900">{item.quantity * (item.equipment.unitsPerItem || 1)}</div>
                                   </div>
-                                  <div>
-                                    <span className="text-gray-600">Days:</span>
-                                    <div className="font-semibold text-gray-900">{totals.rentalDays}</div>
-                                  </div>
+                                  <ItemDaysControl
+                                    days={getItemDays(item.days, totals.rentalDays)}
+                                    rentalDays={totals.rentalDays}
+                                    disabled={isSavingItems || !!isDeleted}
+                                    onChange={days => handleDaysChangeById(item.equipment.id, days)}
+                                  />
                                   <div>
                                     <span className="text-gray-600">Subtotal:</span>
                                     <div className="font-bold text-red-600">
-                                      ${((item.quantity * (item.equipment.unitsPerItem || 1)) * (item.equipment.pricePerUnit || 0) * totals.rentalDays).toFixed(2)}
+                                      ${((item.quantity * (item.equipment.unitsPerItem || 1)) * (item.equipment.pricePerUnit || 0) * getItemDays(item.days, totals.rentalDays)).toFixed(2)}
                                     </div>
                                   </div>
                                 </div>
@@ -1205,6 +1214,9 @@ const QuoteRequestDetailPage: React.FC = () => {
           discount={discount}
           isTaxExempt={request.is_tax_exempt || false}
           rentalDays={totals.rentalDays}
+          hasCustomDays={[...editableItems, ...editableAdditionalItems].some(
+            item => getItemDays(item.days, totals.rentalDays) < totals.rentalDays
+          )}
           totalItems={
             editableItems.reduce((sum, item) => sum + (item?.quantity || 0), 0) +
             editableAdditionalItems.reduce((sum, item) => sum + item.quantity, 0)

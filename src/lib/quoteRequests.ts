@@ -35,10 +35,20 @@ export interface AdditionalItem {
   quantity: number;
   pricePerUnit: number;
   unitsPerItem: number;
+  days?: number;
 }
 
+// Items may be rented for fewer days than the quote; a missing value means the full rental period.
+export const getItemDays = (days: number | undefined, rentalDays: number) =>
+  days && days > 0 ? Math.min(Math.floor(days), rentalDays) : rentalDays;
+
+export const withItemDays = <T extends { days?: number }>(item: T, days: number, rentalDays: number): T => {
+  const { days: _previous, ...rest } = item;
+  return (days < rentalDays ? { ...rest, days } : rest) as T;
+};
+
 export const getAdditionalItemTotal = (item: AdditionalItem, rentalDays: number) =>
-  item.quantity * (item.unitsPerItem || 1) * (item.pricePerUnit || 0) * rentalDays;
+  item.quantity * (item.unitsPerItem || 1) * (item.pricePerUnit || 0) * getItemDays(item.days, rentalDays);
 
 export interface AuditLogEntry {
   id: string;
