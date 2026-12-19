@@ -9,6 +9,7 @@ export interface Equipment {
   specifications?: string[];
   pricePerUnit?: number;
   unitsPerItem: number;
+  cateringGroup?: string | null;
 }
 
 export interface CartItem {

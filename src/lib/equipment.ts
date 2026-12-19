@@ -17,7 +17,8 @@ const transformEquipmentRow = (row: any): Equipment => {
     image: row.image,
     specifications: row.specifications || [],
     pricePerUnit: row.price_per_unit || null,
-    unitsPerItem: row.units_per_item || 1 // Always default to 1 if null/undefined
+    unitsPerItem: row.units_per_item || 1, // Always default to 1 if null/undefined
+    cateringGroup: row.catering_group ?? null
   };
   console.log('transformEquipmentRow: Transformed equipment:', { 
     pricePerUnit: equipment.pricePerUnit, 
@@ -53,6 +54,21 @@ export const fetchEquipmentByMainCategory = async (mainCategory: 'production' | 
 
   if (error) {
     console.error('Error fetching equipment by main category:', error);
+    throw new Error('Failed to fetch equipment');
+  }
+
+  return data.map(transformEquipmentRow);
+};
+
+export const fetchCateringEquipment = async (): Promise<Equipment[]> => {
+  const { data, error } = await supabase
+    .from('equipment')
+    .select('*')
+    .not('catering_group', 'is', null)
+    .order('name');
+
+  if (error) {
+    console.error('Error fetching catering equipment:', error);
     throw new Error('Failed to fetch equipment');
   }
 
@@ -112,7 +128,8 @@ export const addEquipment = async (equipment: Omit<Equipment, 'id'>): Promise<Eq
         image: equipment.image,
         specifications: equipment.specifications || [],
         price_per_unit: equipment.pricePerUnit || null,
-        units_per_item: equipment.unitsPerItem || 1
+        units_per_item: equipment.unitsPerItem || 1,
+        catering_group: equipment.cateringGroup || null
       }])
       .select()
       .single();
@@ -144,7 +161,8 @@ export const updateEquipment = async (equipment: Equipment): Promise<Equipment> 
       image: equipment.image,
       specifications: equipment.specifications || [],
       price_per_unit: equipment.pricePerUnit || null,
-      units_per_item: equipment.unitsPerItem || 1
+      units_per_item: equipment.unitsPerItem || 1,
+      catering_group: equipment.cateringGroup || null
     })
     .eq('id', equipment.id)
     .select()

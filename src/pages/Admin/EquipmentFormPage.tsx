@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Save, ArrowLeft, AlertCircle, CheckCircle } from 'lucide-react';
 import { addEquipment, updateEquipment, fetchEquipmentById, fetchAllEquipment } from '../../lib/equipment';
 import { Equipment } from '../../types';
+import { CATERING_GROUPS } from '../../lib/catering';
 
 const EquipmentFormPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -18,7 +19,8 @@ const EquipmentFormPage: React.FC = () => {
     image: '',
     specifications: '', // Will be converted to array
     pricePerUnit: '',
-    unitsPerItem: '1'
+    unitsPerItem: '1',
+    cateringGroup: ''
   });
 
   const [loading, setLoading] = useState(false);
@@ -70,7 +72,8 @@ const EquipmentFormPage: React.FC = () => {
           image: equipment.image,
           specifications: equipment.specifications?.join(', ') || '',
           pricePerUnit: equipment.pricePerUnit?.toString() || '',
-          unitsPerItem: equipment.unitsPerItem?.toString() || '1'
+          unitsPerItem: equipment.unitsPerItem?.toString() || '1',
+          cateringGroup: equipment.cateringGroup || ''
         });
         console.log('loadEquipment: Price converted to string for form:', equipment.pricePerUnit?.toString() || '');
       }
@@ -101,7 +104,8 @@ const EquipmentFormPage: React.FC = () => {
           ? formData.specifications.split(',').map(s => s.trim()).filter(s => s)
           : [],
         pricePerUnit: formData.pricePerUnit.trim() ? parseFloat(formData.pricePerUnit) : null,
-        unitsPerItem: formData.unitsPerItem.trim() ? parseInt(formData.unitsPerItem) : 1
+        unitsPerItem: formData.unitsPerItem.trim() ? parseInt(formData.unitsPerItem) : 1,
+        cateringGroup: formData.cateringGroup || null
       };
 
       console.log('EquipmentFormPage: Prepared equipment data:', equipmentData);
@@ -361,6 +365,38 @@ const EquipmentFormPage: React.FC = () => {
                     </p>
                   </div>
                 </div>
+              </div>
+
+              <div className="mt-6 rounded-lg border border-teal-200 bg-teal-50/50 p-4">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.cateringGroup !== ''}
+                    onChange={(e) => setFormData(prev => ({ ...prev, cateringGroup: e.target.checked ? CATERING_GROUPS[0].id : '' }))}
+                    className="mt-1 h-4 w-4 rounded border-gray-300 text-teal-600 focus:ring-teal-500"
+                  />
+                  <span>
+                    <span className="block text-sm font-medium text-gray-900">Show on Catering page</span>
+                    <span className="block text-sm text-gray-600">The item also appears on the Event Catering Equipment page. It stays on its current page too.</span>
+                  </span>
+                </label>
+                {formData.cateringGroup !== '' && (
+                  <div className="mt-4 pl-7">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Catering Group
+                    </label>
+                    <select
+                      name="cateringGroup"
+                      value={formData.cateringGroup}
+                      onChange={handleChange}
+                      className="w-full sm:w-80 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent bg-white"
+                    >
+                      {CATERING_GROUPS.map(group => (
+                        <option key={group.id} value={group.id}>{group.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
             </div>
 

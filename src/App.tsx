@@ -13,6 +13,7 @@ import ProductionEquipmentPage from './pages/ProductionEquipmentPage';
 import HomeEcEquipmentPage from './pages/HomeEcEquipmentPage';
 import NewProductionEquipmentPage from './pages/NewProductionEquipmentPage';
 import NewHomeEcEquipmentPage from './pages/NewHomeEcEquipmentPage';
+import EventCateringEquipmentPage from './pages/EventCateringEquipmentPage';
 import ProjectsPage from './pages/ProjectsPage';
 import ProjectDetailPage from './pages/ProjectDetailPage';
 import ContactPage from './pages/ContactPage';
@@ -61,6 +62,7 @@ const AppContent: React.FC = () => {
           <Route path="/production-equipment" element={<ProductionEquipmentPage />} />
           <Route path="/new-production-equipment" element={<NewProductionEquipmentPage />} />
           <Route path="/home-ec-equipment" element={<NewHomeEcEquipmentPage />} />
+          <Route path="/event-catering-equipment" element={<EventCateringEquipmentPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/quote" element={<QuotePage />} />
           <Route path="/login" element={<LoginPage />} />

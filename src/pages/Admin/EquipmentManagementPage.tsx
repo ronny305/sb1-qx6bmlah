@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Plus, Edit2, Trash2, Copy, Search, Filter, AlertCircle, ArrowLeft } from 'lucide-react';
 import { fetchAllEquipment, deleteEquipment, duplicateEquipment } from '../../lib/equipment';
 import { Equipment } from '../../types';
+import { getCateringGroup } from '../../lib/catering';
 
 const EquipmentManagementPage: React.FC = () => {
   const [equipment, setEquipment] = useState<Equipment[]>([]);
@@ -53,7 +54,9 @@ const EquipmentManagementPage: React.FC = () => {
       );
     }
 
-    if (selectedMainCategory) {
+    if (selectedMainCategory === 'catering') {
+      filtered = filtered.filter(item => item.cateringGroup);
+    } else if (selectedMainCategory) {
       filtered = filtered.filter(item => item.mainCategory === selectedMainCategory);
     }
 
@@ -155,6 +158,7 @@ const EquipmentManagementPage: React.FC = () => {
                       {category === 'production' ? 'Production' : 'Home Economics Set'}
                     </option>
                   ))}
+                  <option value="catering">On Catering Page</option>
                 </select>
               </div>
           </div>
@@ -211,6 +215,11 @@ const EquipmentManagementPage: React.FC = () => {
                         <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">
                           {item.mainCategory === 'production' ? 'Production' : 'Home Economics Set'}
                         </span>
+                        {item.cateringGroup && (
+                          <span title={getCateringGroup(item.cateringGroup)?.label} className="ml-2 inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-teal-100 text-teal-800">
+                            Catering
+                          </span>
+                        )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                         {item.category}
@@ -298,6 +307,11 @@ const EquipmentManagementPage: React.FC = () => {
                       <span className="inline-flex px-2 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-800">
                         {item.mainCategory === 'production' ? 'Production' : 'Home Ec'}
                       </span>
+                      {item.cateringGroup && (
+                        <span className="inline-flex px-2 py-1 text-xs font-medium rounded-full bg-teal-100 text-teal-800">
+                          Catering
+                        </span>
+                      )}
                       <span className="inline-flex px-2 py-1 text-xs font-medium rounded-full bg-gray-100 text-gray-700">
                         {item.category}
                       </span>
